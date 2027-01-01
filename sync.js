@@ -1,4 +1,4 @@
-/* Fiszki 6.2 — synchronizacja prywatnych ocen; bez wysyłania treści HTML. */
+/* Fiszki 6.3 — synchronizacja prywatnych ocen; bez wysyłania treści HTML. */
 (function(root){'use strict';
 const native={get:Storage.prototype.getItem,set:Storage.prototype.setItem,remove:Storage.prototype.removeItem};
 const raw={get:k=>native.get.call(localStorage,k),set:(k,v)=>native.set.call(localStorage,k,v),del:k=>native.remove.call(localStorage,k)};
@@ -7,7 +7,7 @@ const read=(k,fallback)=>{try{return JSON.parse(raw.get(k)||'null')??fallback}ca
 const write=(k,v)=>raw.set(k,JSON.stringify(v));
 const equal=(a,b)=>JSON.stringify(a)===JSON.stringify(b);
 const jsonObj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
-let active=null, timer=0, busy=Promise.resolve(), refreshTask=null, pulse=0, statusHandler=null;
+let active=null, timer=0, busy=Promise.resolve(), refreshTask=null, pulse=0, statusHandler=null, opening=null, userTouched=false;
 function report(s){if(statusHandler)statusHandler(s);const el=document.getElementById('pwa-sync-status');if(el)el.textContent=s;}
 function cfg(){return read(C+'config',null)}
 function credentials(){return read(C+'auth',null)}
@@ -26,23 +26,31 @@ function cloudId(id){return aliases[id]||id}
 function validDeck(d){return d&&/^[a-f0-9]{64}$/.test(d.id)&&typeof d.progressKey==='string'&&d.progressKey.length>0&&d.progressKey.length<200}
 function paths(d){const p=P+d.id+':';return {marks:p+d.progressKey,session:p+'pwa_session',journal:C+'journal:'+d.id}}
 function snapshot(d){const p=paths(d);return {marks:flatten(read(p.marks,{})),session:read(p.session,null)}}
-function capture(d){if(!validDeck(d)||!read(C+'binding',null))return null;const p=paths(d),now=snapshot(d);let j=read(p.journal,null);if(!j){j={seen:now,seed:now.marks,seedSession:now.session,patch:{},sessionDirty:false,session:null};}else{for(const k of new Set([...Object.keys(j.seen.marks),...Object.keys(now.marks)])){const v=now.marks[k]||0;if(v!==(j.seen.marks[k]||0))j.patch[k]=v}if(!equal(now.session,j.seen.session)&&now.session!==null){j.sessionDirty=true;j.session=now.session}j.seen=now}write(p.journal,j);return j}
+function legacyDefault(s){return !!(s&&s.changedAt==null&&s.dir==='plde'&&!s.scope&&!s.level&&!s.list&&s.pos===0&&(!s.page||s.page===0)&&Array.isArray(s.ids)&&s.ids.every((v,i)=>v===i))}
+function capture(d){if(!validDeck(d)||!read(C+'binding',null))return null;const p=paths(d),now=snapshot(d);let j=read(p.journal,null);if(!j){j={seen:now,seed:now.marks,seedSession:now.session,patch:{},sessionDirty:false,session:null};}else{for(const k of new Set([...Object.keys(j.seen.marks),...Object.keys(now.marks)])){const v=now.marks[k]||0;if(v!==(j.seen.marks[k]||0))j.patch[k]=v}if(!equal(now.session,j.seen.session)&&now.session!==null){j.sessionDirty=true;j.session=now.session}j.seen=now}if(!j.resumeFix){if(j.sessionDirty&&legacyDefault(j.session)){j.seedSession=j.session;j.sessionDirty=false;j.session=null}j.resumeFix=true}write(p.journal,j);return j}
 async function rpc(payload){const config=cfg();let t=await token();try{return await request(config,'/rest/v1/rpc/fiszki_merge_v6',payload,t)}catch(e){if(e.status!==401)throw e;t=await token(true);return request(config,'/rest/v1/rpc/fiszki_merge_v6',payload,t)}}
-async function syncDeck(d){if(!validDeck(d)||!isConfigured())return false;const p=paths(d),sent=capture(d);if(!sent)return false;const bound=read(C+'binding',null),remoteId=cloudId(d.id);const switched=remoteId!==d.id && raw.get(C+'alias:'+d.id)!==remoteId;const result=await rpc({p_deck:remoteId,p_seed:switched?{...snapshot(d).marks,...sent.seed}:sent.seed,p_patch:sent.patch,p_session:sent.sessionDirty?sent.session:null,p_seed_session:sent.seedSession});if(!result||!result.ratings||!equal(bound,read(C+'binding',null)))throw Error('Nieprawidłowa odpowiedź synchronizacji.');if(!isConfigured())return false;
+async function syncDeck(d){if(!validDeck(d)||!isConfigured())return false;const p=paths(d),sent=capture(d);if(!sent)return false;const bound=read(C+'binding',null),remoteId=cloudId(d.id);const switched=remoteId!==d.id && raw.get(C+'alias:'+d.id)!==remoteId;let result=await rpc({p_deck:remoteId,p_seed:switched?{...snapshot(d).marks,...sent.seed}:sent.seed,p_patch:sent.patch,p_session:null,p_seed_session:sent.seedSession});
+// Pull first; only push a pending position if it is newer than the cloud position.
+// This also prevents an old device's initial page from replacing the last saved card.
+if(sent.sessionDirty&&sent.session&&(!result?.session||Number(sent.session.changedAt||0)>Number(result.session.changedAt||0)||(!sent.session.changedAt&&!result.session.changedAt&&!legacyDefault(sent.session)))){
+  const latest=capture(d);if(latest.sessionDirty&&equal(latest.session,sent.session))result=await rpc({p_deck:remoteId,p_seed:{},p_patch:{},p_session:sent.session,p_seed_session:null});
+}if(!result||!result.ratings||!equal(bound,read(C+'binding',null)))throw Error('Nieprawidłowa odpowiedź synchronizacji.');if(!isConfigured())return false;
 // Zachowaj zmiany wykonane podczas żądania. Serwer atomowo scala pojedyncze oceny.
 const j=capture(d);for(const [k,v] of Object.entries(sent.patch))if(j.patch[k]===v)delete j.patch[k];j.seed={};j.seedSession=null;if(sent.sessionDirty&&equal(j.session,sent.session)){j.sessionDirty=false;j.session=null}
 const merged=unflatten({...result.ratings,...j.patch}),old=snapshot(d),nextSession=j.sessionDirty?j.session:(result.session??old.session);
 if(!equal(old.marks,flatten(merged)))write(p.marks,merged);
 // Nie przestawiaj ekranu podczas nauki. Pozycja z chmury jest przywracana przy kolejnym otwarciu.
 const onDeck=active&&active.id===d.id;
-if(!onDeck&&nextSession!==null&&!equal(old.session,nextSession))write(p.session,nextSession);
+const resumeNow=onDeck&&opening===d.id&&!userTouched&&!j.sessionDirty;
+if((!onDeck||resumeNow)&&nextSession!==null&&!equal(old.session,nextSession))write(p.session,nextSession);
 j.seen=snapshot(d);write(p.journal,j);if(switched)raw.set(C+'alias:'+d.id,remoteId);
 if(onDeck&&!equal(old.marks,flatten(merged)))root.dispatchEvent(new CustomEvent('fiszki-cloud-marks',{detail:{id:d.id,state:merged}}));
+if(resumeNow&&nextSession!==null){opening=null;root.dispatchEvent(new CustomEvent('fiszki-cloud-session',{detail:{id:d.id,session:nextSession}}))}
 return true}
 function queued(fn){const run=busy.then(fn,fn);busy=run.catch(()=>{});return run}
 async function syncAll(decks){if(!isConfigured()){report('Synchronizacja nieaktywna – zaloguj się w bibliotece.');return false}if(navigator.onLine===false){report('Bez internetu – zmiany zapisane lokalnie.');return false}return queued(async()=>{try{report('Synchronizacja…');let n=0;for(const d of decks)if(await syncDeck(d))n++;const stamp=new Date();write(C+'lastSync',stamp.toISOString());report('Zsynchronizowano '+n+' zest. · '+stamp.toLocaleTimeString('pl-PL',{hour:'2-digit',minute:'2-digit'}));return true}catch(e){report('Synchronizacja nieudana: '+e.message+' · dane lokalne zachowane.');return false}})}
-function changed(){if(!active)return;try{capture(active)}catch(e){report('Nie udało się zapisać kolejki: '+e.message);return}clearTimeout(timer);if(isConfigured())timer=setTimeout(()=>syncAll([active]),2200)}
-function attach(d){if(!validDeck(d))return;active=d;try{capture(d)}catch(e){report('Błąd zapisu lokalnego: '+e.message)}if(isConfigured())syncAll([d]);else report('Synchronizacja nieaktywna – zaloguj się w bibliotece.');clearInterval(pulse);pulse=setInterval(()=>{if(!document.hidden&&isConfigured())syncAll([d])},25000);root.addEventListener('online',()=>syncAll([d]));root.addEventListener('pagehide',()=>{try{capture(d)}catch(_){}});document.addEventListener('visibilitychange',()=>{if(document.hidden){try{capture(d)}catch(_){}}else if(isConfigured())syncAll([d])})}
+function changed(){if(!active)return;userTouched=true;opening=null;try{capture(active)}catch(e){report('Nie udało się zapisać kolejki: '+e.message);return}clearTimeout(timer);if(isConfigured())timer=setTimeout(()=>syncAll([active]),2200)}
+function attach(d){if(!validDeck(d))return;active=d;opening=d.id;userTouched=false;try{capture(d)}catch(e){report('Błąd zapisu lokalnego: '+e.message)}if(isConfigured())syncAll([d]);else report('Synchronizacja nieaktywna – zaloguj się w bibliotece.');clearInterval(pulse);pulse=setInterval(()=>{if(!document.hidden&&isConfigured())syncAll([d])},25000);root.addEventListener('online',()=>syncAll([d]));root.addEventListener('pagehide',()=>{try{capture(d)}catch(_){}});document.addEventListener('visibilitychange',()=>{if(document.hidden){try{capture(d)}catch(_){}}else if(isConfigured())syncAll([d])})}
 root.FiszkiCloud={login,logout,config:cfg,user:()=>credentials()?.user||null,isConfigured,syncAll,attach,changed,onStatus:f=>statusHandler=f,markKey:(html)=>{const a=html.match(/\bkey\s*=\s*['"]([^'"]+)['"]/);return a?a[1]:null},lastSync:()=>read(C+'lastSync',null)};
 // Czyste funkcje do lokalnego testu (nie zawierają danych użytkownika).
 root.FiszkiCloudTest={flatten,unflatten,cloudId};

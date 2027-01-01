@@ -43,17 +43,46 @@ if(t.includes("cards.forEach((c,j)=>{c.hidden=!visible.has(j);")){
 
 t=t.replace("if(!list&&i!==pos)return;", "if(!visible.has(j))return;");
 t=t.replace("function restart(shuffle){", "function restart(shuffle){page=0;");
-t=t.replace("el('mix').checked=false;", "el('pwa-prev').onclick=()=>{page--;render();host.scrollIntoView({block:'start'})};el('pwa-next').onclick=()=>{page++;render();host.scrollIntoView({block:'start'})};el('mix').checked=false;");
+t=t.replace("el('mix').checked=false;", "el('pwa-prev').onclick=()=>{page--;restoring=true;try{render();host.scrollIntoView({block:'start',behavior:'auto'})}finally{restoring=false}persistSession()};el('pwa-next').onclick=()=>{page++;restoring=true;try{render();host.scrollIntoView({block:'start',behavior:'auto'})}finally{restoring=false}persistSession()};el('mix').checked=false;");
 t=t.replace("if(list&&studying())ids.forEach((j,i)=>cards[j].style.order=i)", "if(list&&studying())ids.forEach((j,i)=>cards[j].style.order=i)");
 t=t.replace("localStorage.setItem(key,JSON.stringify(state));","localStorage.setItem(key,JSON.stringify(state));if(window.FiszkiCloud)window.FiszkiCloud.changed();");
-t=t.replace(' stats();\n}',` stats();\n if(typeof restoreView==='function')restoreView();\n try{localStorage.setItem('pwa_session',JSON.stringify({dir:studying()?'study':dir(),source:el('source').value,scope:el('scope').value,level:el('level').value,mode:el('mode').value,list,pos,ids,page,typing:el('typing').checked,auto:el('autoNext').checked}));if(window.FiszkiCloud)window.FiszkiCloud.changed();}catch(e){}\n}`);
-t=t.replace("changeMode();el('fallback').hidden=true;",`let resume=null;try{resume=JSON.parse(localStorage.getItem('pwa_session')||'null')}catch(e){}\nchangeMode();if(resume){try{el(resume.dir).checked=true;el('source').value=resume.source;el('scope').value=resume.scope;el('level').value=resume.level;el('mode').value=resume.mode;el('typing').checked=!!resume.typing;el('autoNext').checked=!!resume.auto;changeMode();list=!!resume.list;page=Number(resume.page)||0;if(Array.isArray(resume.ids)&&resume.ids.every(j=>Number.isInteger(j)&&j>=0&&j<cards.length)){ids=resume.ids;pos=Math.max(0,Math.min(ids.length,Number(resume.pos)||0));if(list&&studying())ids.forEach((j,i)=>cards[j].style.order=i)}render();typing()}catch(e){restart(false)}}el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.2';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key})}`);return open+t+close;});
+t=t.replace(' stats();\\n}',` stats();
+ if(typeof restoreView==='function')restoreView();
+ persistSession();\\n}`);
+// Do not write a default session during initial render or cloud restoration.
+t=t.replace('let page=0;const pageSize=30,',`let sessionReady=false, restoring=false, lastSignature='', scrollIntent=0, scrollTimer=0;
+function sessionData(){const top=el('meter')?Math.max(0,el('meter').getBoundingClientRect().bottom):0;
+ const visible=list?Array.from(host.children):[];const first=visible.find(c=>c.getBoundingClientRect().bottom>top+4)||visible[visible.length-1];
+ const anchor=list?(first?cards.indexOf(first):null):(ids[pos]??null);
+ return {dir:studying()?'study':dir(),source:el('source').value,scope:el('scope').value,level:el('level').value,mode:el('mode').value,list,pos,ids,page,anchor,typing:el('typing').checked,auto:el('autoNext').checked};
+}
+function persistSession(){if(!sessionReady||restoring)return;try{const data=sessionData(),sig=JSON.stringify(data);if(sig===lastSignature)return;lastSignature=sig;localStorage.setItem('pwa_session',JSON.stringify({...data,changedAt:Date.now()}));if(window.FiszkiCloud)window.FiszkiCloud.changed()}catch(e){}}
+function restoreSession(resume){if(!resume)return;restoring=true;try{
+ if(['plde','depl','study'].includes(resume.dir))el(resume.dir).checked=true;
+ for(const field of ['source','scope','level','mode']){const node=el(field);if(Array.from(node.options).some(o=>o.value===resume[field]))node.value=resume[field]}
+ el('typing').checked=!!resume.typing;el('autoNext').checked=resume.auto!==false;changeMode();list=!!resume.list;page=Math.max(0,Number(resume.page)||0);
+ if(Array.isArray(resume.ids)&&resume.ids.every(j=>Number.isInteger(j)&&j>=0&&j<cards.length)){ids=resume.ids;pos=Math.max(0,Math.min(ids.length,Number(resume.pos)||0));if(list&&studying())ids.forEach((j,i)=>cards[j].style.order=i)}
+ if(list&&Number.isInteger(resume.anchor)){const n=ids.indexOf(resume.anchor);if(n>=0)page=Math.floor(n/pageSize)}
+ render();typing();
+ if(list&&Number.isInteger(resume.anchor)&&host.contains(cards[resume.anchor])){const c=cards[resume.anchor],meter=el('meter');const y=window.scrollY+c.getBoundingClientRect().top-(meter?Math.max(0,meter.getBoundingClientRect().bottom):0)-12;window.scrollTo(0,Math.max(0,y))}
+ }catch(e){restart(false)}finally{restoring=false;lastSignature=JSON.stringify(sessionData())}}
+ let page=0;const pageSize=30,`);
+t=t.replace("el('typing').onchange=()=>{closeAll();typing()};", "el('typing').onchange=()=>{closeAll();typing();persistSession()};");
+t=t.replace("el('autoNext').onchange=()=>clearTimeout(timer);", "el('autoNext').onchange=()=>{clearTimeout(timer);persistSession()};");
+t=t.replace("changeMode();el('fallback').hidden=true;",`let resume=null;try{resume=JSON.parse(localStorage.getItem('pwa_session')||'null')}catch(e){}
+changeMode();restoreSession(resume);lastSignature=JSON.stringify(sessionData());sessionReady=true;
+// Save actual scroll position in list mode, not programmatic scrolling during restore.
+const armScroll=()=>{scrollIntent=Date.now()+1500};window.addEventListener('touchmove',armScroll,{passive:true});window.addEventListener('wheel',armScroll,{passive:true});window.addEventListener('pointerdown',armScroll,{passive:true});window.addEventListener('keydown',armScroll);
+window.addEventListener('scroll',()=>{if(!list||restoring||Date.now()>scrollIntent)return;clearTimeout(scrollTimer);scrollTimer=setTimeout(persistSession,180)},{passive:true});
+window.addEventListener('pagehide',()=>{if(list&&Date.now()<=scrollIntent)persistSession()});
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&list&&Date.now()<=scrollIntent)persistSession()});
+el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.3';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.addEventListener('fiszki-cloud-session',e=>{restoreSession(e.detail.session);el('pwa-diag').textContent='Przywrócono ostatnią pozycję · 6.3'});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key})}`);return open+t+close;});
 if(optimized){
  // Inert template keeps all 3000 cards available without including them in the live document.
- html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.2…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
+ html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.3…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
  html=html.replace(/body:has\(#fallback:not\(\[hidden\]\)\)[^{}]*\{[^{}]*\}/g,'').replace(/body:has\(#mix:checked\) article\{[^{}]*\}/g,'').replace(/content-visibility:auto;contain-intrinsic-size:auto 320px/g,'');
 }
-const bootTag='<script src="./sync.js?v=62"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
+const bootTag='<script src="./sync.js?v=63"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
 const head=/<head(?:\s[^>]*)?>/i;
 if(head.test(html))html=html.replace(head,m=>m+bootTag);else if(/<\/title>/i.test(html))html=html.replace(/<\/title>/i,m=>m+bootTag);else html=html.replace(/<html(?:\s[^>]*)?>/i,m=>m+bootTag);
 const compatibility=optimized?'':'<p role="status" style="padding:12px;background:#fff0d9;color:#7a261b">Tryb zgodności: ten plik ma inny układ kodu. Optymalizacja kart nie została zastosowana. Jeśli przyciski nie reagują, wróć do biblioteki i prześlij oryginalny plik do sprawdzenia.</p>';
