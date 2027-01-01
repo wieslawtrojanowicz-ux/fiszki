@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>PWN · Polski i niemiecki (Pełnotekstowy + Odmiany + Klikalne hasła)</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0 auto;
+    max-width: 860px;
+    background: #f4f6f5;
+    color: #182f39;
+    font: 15px "Segoe UI", system-ui, sans-serif;
+  }
+  header {
+    background: #113744;
+    color: white;
+    padding: 12px 15px;
+    position: sticky;
+    top: 0;
+    z-index: 10;
+    box-shadow: 0 2px 6px rgba(0,0,0,0.15);
+  }
+  nav, form, .row {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+  nav { margin-bottom: 10px; }
+  b.brand { font: bold 22px Georgia, serif; }
+  small.ver { font-size: 12px; letter-spacing: .04em; opacity: 0.85; }
+  button, input, select {
+    font: inherit;
+    border: none;
+    border-radius: 6px;
+    padding: 8px;
+    cursor: pointer;
+  }
+  input[type="search"] {
+    min-width: 180px;
+    flex: 1;
+    cursor: text;
+    font-size: 16px;
+    padding: 9px 11px;
+    background: #fff;
+    color: #182f39;
+  }
+  button {
+    color: #11584f;
+    background: #dceee8;
+    transition: background 0.12s;
+  }
+  button:hover { background: #b3e3d3; }
+  select {
+    background: #25515e;
+    color: white;
+    font-size: 13.5px;
+    padding: 7px 9px;
+  }
+  select option { color: #182f39; background: #fff; }
+  form button.search-btn {
+    background: #a4e6cc;
+    font-weight: 700;
+    height: 40px;
+    padding: 0 16px;
+  }
+  form button.ft-btn {
+    background: #fef08a;
+    color: #713f12;
+    font-weight: 700;
+    height: 40px;
+    padding: 0 13px;
+  }
+  form button.ft-btn:hover { background: #fde047; }
+  main { padding: 14px; }
+  .row { margin: 0 0 12px; }
+  .row button { font-size: 13.5px; padding: 6px 10px; }
+  article {
+    padding: 16px 18px;
+    background: white;
+    border: 1px solid #dfe6e2;
+    border-radius: 10px;
+    margin-bottom: 12px;
+    overflow-wrap: anywhere;
+    box-shadow: 0 1px 2px rgba(0,0,0,0.03);
+  }
+  .art-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    margin: 5px 0 10px;
+  }
+  h2 {
+    font: bold 26px Georgia, serif;
+    margin: 0;
+  }
+  .copy-btn {
+    font-size: 12px;
+    padding: 4px 8px;
+    background: #eef5f2;
+    color: #11584f;
+  }
+  article small {
+    color: #02705f;
+    font-weight: 700;
+    font-size: 11.5px;
+    letter-spacing: 0.03em;
+  }
+  p {
+    line-height: 1.6;
+    margin: 8px 0;
+    white-space: pre-wrap;
+  }
+  strong.lead { color: #006452; }
+  span.w-link {
+    border-radius: 3px;
+    cursor: pointer;
+    transition: background 0.1s, color 0.1s;
+  }
+  span.w-link:hover {
+    background: #dceee8;
+    color: #0b4a42;
+    text-decoration: underline;
+  }
+  #status, footer {
+    font-size: 13px;
+    color: #49616a;
+    margin-bottom: 12px;
+  }
+  .forms-badge {
+    background: #eef5f2;
+    border: 1px solid #cde4dc;
+    border-radius: 6px;
+    padding: 6px 10px;
+    font-size: 12.5px;
+    color: #11584f;
+    margin-bottom: 12px;
+  }
+  footer { padding: 0 14px 20px; }
+  .nav-util {
+    padding: 5px 9px;
+    background: transparent;
+    color: white;
+    border: 1px solid #66818b;
+    font-size: 13px;
+  }
+  .nav-util:hover { background: rgba(255,255,255,0.12); }
+  #out { font-size: 17px; }
+  mark {
+    background: #fff0a6;
+    color: #111;
+    padding: 0;
+    border-radius: 2px;
+  }
+  hr {
+    border: 0;
+    border-top: 1px solid #dee7e3;
+    margin: 8px 0;
+  }
+  .tip-bar {
+    font-size: 12px;
+    color: #cbd5e1;
+    margin-top: 6px;
+    display: flex;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+header{padding-top:calc(10px + env(safe-area-inset-top,0px));} footer{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))} #dictImport{border:1px solid #dfe6e2;background:white;border-radius:10px;padding:12px;margin-bottom:12px} #dictFile{width:100%;padding:8px 0;max-width:100%} #dictImport[hidden]{display:none} #status{white-space:pre-wrap} #q{min-width:120px} .nav-util{min-height:36px} #out article{overflow-wrap:anywhere} #dictCancel[hidden]{display:none}
+</style>
+</head>
+<body>
+
+<header>
+  <nav>
+    <b class="brand">PWN</b><button type="button" class="nav-util" id="dictClose">← Wróć</button>
+    <small class="ver">2010 · FULL-TEXT + ODMIANY</small>
+    <button type="button" class="nav-util" id="backBtn" title="Poprzednie hasło">← Wstecz</button>
+    <select id="lang" aria-label="Kierunek" style="margin-left:auto;">
+      <option value="">Oba kierunki (PL ↔ DE)</option>
+      <option value="pl">PL → DE</option>
+      <option value="de">DE → PL</option>
+    </select>
+    <select id="mode" aria-label="Tryb szukania">
+      <option value="headword">Hasła + formy odmienione</option>
+      <option value="fulltext">W treści haseł (z odmianami)</option>
+    </select>
+    <button type="button" class="nav-util" id="minus" aria-label="Pomniejsz">A−</button>
+    <button type="button" class="nav-util" id="plus" aria-label="Powiększ">A+</button>
+  </nav>
+  <form id="search">
+    <input type="search" id="q" name="q" placeholder="Wpisz słowo, frazę lub kliknij dowolny wyraz w definicji..." aria-label="Hasło" autocomplete="off" maxlength="160">
+    <button type="submit" class="search-btn">Szukaj</button>
+    <button type="button" class="ft-btn" id="ftQuickBtn" title="Szukaj słowa i jego odmian wewnątrz wszystkich definicji i frazeologizmów">🔍 W treści (z odmianami)</button>
+  </form>
+  <div class="tip-bar">
+    <span>Kliknij dowolne słowo w treści hasła, aby przejść do jego definicji.</span>
+    <span id="histInfo"></span>
+  </div>
+</header>
+
+<main><section id="dictImport"><strong>Słownik lokalny</strong><p id="dictState">Sprawdzam dostępność danych…</p><label for="dictFile">Importuj oryginalny ZIP PWN (jednorazowo na urządzeniu)</label><input id="dictFile" type="file" accept=".zip,application/zip"><small>Przetwarzane są wyłącznie dane JSON z pakietów słownika. Nic nie jest wysyłane do internetu.</small></section><button id="dictManage" type="button" hidden>Import / stan słownika</button><button id="dictCancel" type="button" hidden>Przerwij wyszukiwanie</button>
+  <div id="status" role="status"></div>
+  <div id="formsInfo" class="forms-badge" style="display:none;"></div>
+  <div class="row" id="choices"></div>
+  <div id="out"></div>
+</main>
+
+<footer>
+  Wielki słownik PWN 2010 · lokalna kopia z wyszukiwaniem pełnotekstowym uwzględniającym odmiany<br>
+  Kliknięcie słowa w definicji przenosi do hasła · Przycisk „Wstecz” cofa do poprzedniego artykułu
+</footer>
+
+<script src="dictionary.js?v=613"></script></body></html>

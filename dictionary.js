@@ -1,0 +1,166 @@
+"use strict";
+const $=id=>document.getElementById(id);let size=17,navHistory=[],seq=0,ready=false,importing=false,lastSearch=null;
+const worker=new Worker('./dictionary-worker.js?v=613');
+function el(p,t,v){const a=document.createElement(t);a.textContent=v||'';p.appendChild(a);return a}
+function choice(v,fn){const b=el($('choices'),'button',v);b.type='button';b.onclick=fn;return b}
+function updateBackBtn(){$('backBtn').disabled=!navHistory.length;$('histInfo').textContent=navHistory.length?'Historia: '+navHistory.length:''}
+function navigateTo(word,modeOverride,langOverride){if(lastSearch&&(lastSearch.q!==word||langOverride!==undefined&&lastSearch.lang!==langOverride))navHistory.push(lastSearch);if(modeOverride)$('mode').value=modeOverride;if(langOverride!==undefined)$('lang').value=langOverride;$('q').value=word;run(false)}
+$('backBtn').onclick=()=>{const v=navHistory.pop();if(!v)return;$('q').value=v.q;$('lang').value=v.lang;$('mode').value=v.mode;run(false)};
+function normalizePwnText(str) {
+  return String(str || '')
+    .replace(/[\u00A0\u2000-\u200B\uFEFF]/g, ' ')
+    .replace(/ {2,}/g, ' ');
+}
+
+function escapeRegExp(s) {
+  return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+// Buduje wyrażenie regularne dopasowujące dowolną formę z listy (granice wyrazów, również 1-literowych)
+function buildFormsRegex(formsList) {
+  if (!formsList || !formsList.length) return null;
+  var escaped = formsList.map(escapeRegExp);
+  return new RegExp('(^|[^A-Za-zÄÖÜäöüßĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9-])(' + escaped.join('|') + ')(?=$|[^A-Za-zÄÖÜäöüßĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9-])', 'gi');
+}
+
+// Buduje wyrażenie regularne dla spójnej frazy wielowyrazowej z odmianami i opcjonalnymi kwalifikatorami PWN (np. "świadectwo n pracy")
+function buildPhraseRegex(wordFormGroups) {
+  if (!wordFormGroups || !wordFormGroups.length) return null;
+  var parts = wordFormGroups.map(function(grp) {
+    var escaped = grp.map(escapeRegExp);
+    return '(?:' + escaped.join('|') + ')';
+  });
+  var sep = '[\\s,;:()\\[\\]„”"«»\'–—-]+';
+  var qual = '(?:(?:n|m|ż|f|pl|sg|lm|lp|pot|prawn|ekon|handl|med|tech|hist|rel|wojsk|sport|muz|chem|fiz|biol|mat|inform|bud|roln|leśn|morsk|lotn|kolej|górn|hutn|włók|kulin|druk|fot|film|teatr|lit|jęz|filoz|psych|socjol|polit|admin|dypl|kośc|bibl|mit|anat|bot|zool|geogr|geol|astron|meteor|elektr|mot|archit|szt|ub|przen|żart|iron|pogard|wulg|przestarz|daw|reg|szwajc|austr|niem|pol|b\\.?\\s*lm|tylko\\s+lp|tylko\\s+lm)\\.?[\\s,;:()\\[\\]„”"«»\'–—-]+){0,2}';
+  var pattern = parts.join(sep + qual);
+  return new RegExp('(^|[^A-Za-zÄÖÜäöüßĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9-])(' + pattern + ')(?=$|[^A-Za-zÄÖÜäöüßĄĆĘŁŃÓŚŹŻąćęłńóśźż0-9-])', 'gi');
+}
+
+// Buduje klikalne słowa z podświetleniem wszystkich dopasowanych form odmienionych i całych fraz (w tym wyrazów 1-literowych)
+function appendInteractiveText(container, text, highlightRegex) {
+  var cleanText = normalizePwnText(text);
+  var tokenRegex = /([A-Za-zÄÖÜäöüßĄĆĘŁŃÓŚŹŻąćęłńóśźż-]{1,}|[^A-Za-zÄÖÜäöüßĄĆĘŁŃÓŚŹŻąćęłńóśźż-]+)/g;
+  var m;
+
+  var hlRanges = [];
+  if (highlightRegex) {
+    highlightRegex.lastIndex = 0;
+    var hm;
+    while ((hm = highlightRegex.exec(cleanText)) !== null) {
+      var startIdx = hm.index + (hm[1] ? hm[1].length : 0);
+      var endIdx = startIdx + hm[2].length;
+      hlRanges.push([startIdx, endIdx]);
+    }
+  }
+
+  function isHighlighted(start, end) {
+    for (var r = 0; r < hlRanges.length; r++) {
+      if (start < hlRanges[r][1] && end > hlRanges[r][0]) return true;
+    }
+    return false;
+  }
+
+  while ((m = tokenRegex.exec(cleanText)) !== null) {
+    var tok = m[0];
+    var tokStart = m.index;
+    var tokEnd = tokStart + tok.length;
+    var isWord = /^[A-Za-zÄÖÜäöüßĄĆĘŁŃÓŚŹŻąćęłńóśźż-]{1,}$/.test(tok);
+    var hl = isHighlighted(tokStart, tokEnd);
+
+    if (isWord) {
+      var span = document.createElement('span');
+      span.className = 'w-link';
+      span.title = 'Kliknij, aby otworzyć hasło: ' + tok;
+      (function(clickedWord) {
+        span.onclick = function() {
+          navigateTo(clickedWord, 'headword', '');
+        };
+      })(tok);
+
+      if (hl) {
+        var mk = document.createElement('mark');
+        mk.textContent = tok;
+        span.appendChild(mk);
+      } else {
+        span.textContent = tok;
+      }
+      container.appendChild(span);
+    } else {
+      if (hl) {
+        var mk2 = document.createElement('mark');
+        mk2.textContent = tok;
+        container.appendChild(mk2);
+      } else {
+        container.appendChild(document.createTextNode(tok));
+      }
+    }
+  }
+}
+
+function render(r, highlightRegex) {
+  var a = el($('out'), 'article'),
+      v = normalizePwnText(r[1][1]),
+      k = r[3];
+
+  var badgeText = (r[0] === 'pl' ? 'PL → DE' : 'DE → PL') +
+    (r[2] === 'fulltext' ? '   ·   TRAFIENIE W TREŚCI' : (r[2] ? '   ·   FORMA PODSTAWOWA' : '   ·   HASŁO'));
+  el(a, 'small', badgeText);
+
+  var headWrap = document.createElement('div');
+  headWrap.className = 'art-head';
+  var h2 = el(headWrap, 'h2', '');
+  appendInteractiveText(h2, normalizePwnText(r[1][0]), highlightRegex);
+
+  var copyBtn = document.createElement('button');
+  copyBtn.type = 'button';
+  copyBtn.className = 'copy-btn';
+  copyBtn.textContent = '📋 Kopiuj hasło';
+  copyBtn.onclick = function() {
+    if (navigator.clipboard) navigator.clipboard.writeText(r[1][0]);
+    copyBtn.textContent = '✔ Skopiowano';
+    setTimeout(function() { copyBtn.textContent = '📋 Kopiuj hasło'; }, 1200);
+  };
+  headWrap.appendChild(copyBtn);
+  a.appendChild(headWrap);
+  el(a, 'hr');
+
+  v.split(/\n+/).forEach(function(line) {
+    if (!line) return;
+    var p = el(a, 'p'),
+        n = line.match(/^(\d+\.\s*|•\s*)/);
+    var start = n ? n[0] : (line.indexOf(k) === 0 ? k : '');
+    if (start) {
+      var st = el(p, 'strong', start);
+      st.className = 'lead';
+    }
+    appendInteractiveText(p, line.slice(start.length), highlightRegex);
+  });
+}
+
+
+function controls(){for(const id of ['q','lang','mode','ftQuickBtn'])$(id).disabled=importing||!ready;$('search').querySelector('[type=submit]').disabled=importing||!ready;$('dictFile').disabled=importing;}
+function run(history=true){const raw=$('q').value.trim(), lang=$('lang').value, mode=$('mode').value;
+ if(!ready||importing)return; if(history&&lastSearch&&lastSearch.q!==raw)navHistory.push(lastSearch);lastSearch={q:raw,lang,mode};updateBackBtn();
+ const id=++seq;$('choices').replaceChildren();$('out').replaceChildren();$('formsInfo').style.display='none';window.scrollTo(0,0);
+ if(!raw){worker.postMessage({type:'cancel',id});$('dictCancel').hidden=true;$('status').textContent='Wpisz hasło lub frazę.';return;}
+ $('status').textContent='Szukam…';$('dictCancel').hidden=false;worker.postMessage({type:'search',id,raw,lang,mode});}
+$('search').onsubmit=e=>{e.preventDefault();run()};$('ftQuickBtn').onclick=()=>{$('mode').value='fulltext';run()};$('lang').onchange=()=>run(false);$('mode').onchange=()=>run(false);
+$('minus').onclick=()=>{$('out').style.fontSize=(size=Math.max(13,size-1))+'px'};$('plus').onclick=()=>{$('out').style.fontSize=(size=Math.min(32,size+1))+'px'};
+$('dictCancel').onclick=()=>{worker.postMessage({type:'cancel',id:++seq});$('dictCancel').hidden=true;$('status').textContent='Wyszukiwanie przerwane.'};
+$('dictManage').onclick=()=>{$('dictImport').hidden=!$('dictImport').hidden};
+$('dictClose').onclick=()=>{if(importing&&!confirm('Przerwać import słownika? Dotychczasowy słownik pozostanie zachowany.'))return;if(window.parent!==window)window.parent.postMessage({type:'fiszki-pwn-close'},location.origin);else location.href='./index.html?library=1'};
+$('dictFile').onchange=e=>{const file=e.target.files[0];if(!file)return;importing=true;controls();worker.postMessage({type:'cancel',id:++seq});$('dictCancel').hidden=true;$('dictState').textContent='Importuję…';worker.postMessage({type:'import',file});e.target.value=''};
+worker.onmessage=e=>{const m=e.data;
+ if(m.type==='state'){ready=!!m.ready;importing=false;controls();$('dictState').textContent=ready?'Gotowy offline · '+m.count.toLocaleString('pl-PL')+' artykułów.':'Brak słownika. Wybierz ZIP.';$('dictImport').hidden=ready;$('dictManage').hidden=!ready;if(ready)run(false);return}
+ if(m.type==='import-progress'){$('dictState').textContent='Import: '+m.done+' / '+m.total+' pakietów…';return}
+ if(m.type==='import-error'){importing=false;controls();$('dictState').textContent='Import nieudany: '+m.error;return}
+ if(m.id!==seq)return;
+ if(m.type==='progress'){$('status').textContent=m.text;return}
+ $('dictCancel').hidden=true;
+ if(m.type==='error'){$('status').textContent='Błąd: '+m.error;return}
+ if(m.type==='results'){const r=m.rows||[];$('status').textContent=r.length?'Liczba artykułów: '+m.total+(m.total>r.length?' · pokazano '+r.length:''):'Brak wyników dla „'+$('q').value+'”.';
+ let rx=null;if(m.forms?.length){$('formsInfo').style.display='block';$('formsInfo').textContent='Uwzględnione formy: '+m.forms.slice(0,18).join(', ')+(m.forms.length>18?'… ('+m.forms.length+')':'');rx=m.groups?.length>1?buildPhraseRegex(m.groups):buildFormsRegex(m.forms)}
+ r.forEach(x=>render(x,rx));if(!r.length&&$('lang').value)choice('Szukaj w obu kierunkach',()=>{$('lang').value='';run(false)});if(!r.length&&$('mode').value==='headword'){choice('Szukaj w treści (z odmianami)',()=>{$('mode').value='fulltext';run(false)});(m.suggestions||[]).forEach(s=>choice(s,()=>navigateTo(s,'headword')))}}};
+worker.onerror=e=>{$('status').textContent='Nie można uruchomić słownika: '+e.message;importing=false;controls()};
+const params=new URLSearchParams(location.hash.slice(1)||location.search.slice(1));$('q').value=(params.get('q')||'').slice(0,160);$('lang').value=['pl','de'].includes(params.get('lang'))?params.get('lang'):'';
+controls();updateBackBtn();worker.postMessage({type:'state'});
