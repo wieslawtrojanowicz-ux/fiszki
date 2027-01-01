@@ -46,43 +46,56 @@ t=t.replace("function restart(shuffle){", "function restart(shuffle){page=0;");
 t=t.replace("el('mix').checked=false;", "el('pwa-prev').onclick=()=>{page--;restoring=true;try{render();host.scrollIntoView({block:'start',behavior:'auto'})}finally{restoring=false}persistSession()};el('pwa-next').onclick=()=>{page++;restoring=true;try{render();host.scrollIntoView({block:'start',behavior:'auto'})}finally{restoring=false}persistSession()};el('mix').checked=false;");
 t=t.replace("if(list&&studying())ids.forEach((j,i)=>cards[j].style.order=i)", "if(list&&studying())ids.forEach((j,i)=>cards[j].style.order=i)");
 t=t.replace("localStorage.setItem(key,JSON.stringify(state));","localStorage.setItem(key,JSON.stringify(state));if(window.FiszkiCloud)window.FiszkiCloud.changed();");
-t=t.replace(' stats();\\n}',` stats();
+t=t.replace(' stats();\n}',` stats();
  if(typeof restoreView==='function')restoreView();
- persistSession();\\n}`);
+ persistSession();
+}`);
 // Do not write a default session during initial render or cloud restoration.
 t=t.replace('let page=0;const pageSize=30,',`let sessionReady=false, restoring=false, lastSignature='', scrollIntent=0, scrollTimer=0;
 function sessionData(){const top=el('meter')?Math.max(0,el('meter').getBoundingClientRect().bottom):0;
  const visible=list?Array.from(host.children):[];const first=visible.find(c=>c.getBoundingClientRect().bottom>top+4)||visible[visible.length-1];
  const anchor=list?(first?cards.indexOf(first):null):(ids[pos]??null);
- return {dir:studying()?'study':dir(),source:el('source').value,scope:el('scope').value,level:el('level').value,mode:el('mode').value,list,pos,ids,page,anchor,typing:el('typing').checked,auto:el('autoNext').checked};
+ return {cardIndex:anchor,ended:!list&&pos===ids.length,dir:studying()?'study':dir(),source:el('source').value,scope:el('scope').value,level:el('level').value,mode:el('mode').value,list,pos,ids,page,anchor,typing:el('typing').checked,auto:el('autoNext').checked};
 }
-function persistSession(){if(!sessionReady||restoring)return;try{const data=sessionData(),sig=JSON.stringify(data);if(sig===lastSignature)return;lastSignature=sig;localStorage.setItem('pwa_session',JSON.stringify({...data,changedAt:Date.now()}));if(window.FiszkiCloud)window.FiszkiCloud.changed()}catch(e){}}
-function restoreSession(resume){if(!resume)return;restoring=true;try{
+function persistSession(){if(!sessionReady||restoring)return;try{const data=sessionData(),sig=JSON.stringify(data);if(sig===lastSignature)return;let previous=null;try{previous=JSON.parse(localStorage.getItem('pwa_session')||'null')}catch(_){};localStorage.setItem('pwa_session',JSON.stringify({...data,changedAt:Math.max(Date.now(),Number(previous?.changedAt||0)+1)}));lastSignature=sig;if(window.FiszkiCloud)window.FiszkiCloud.changed()}catch(e){}}
+function restoreSession(resume){if(!resume)return;clearTimeout(scrollTimer);scrollIntent=0;pendingAdvance=false;clearTimeout(timer);restoring=true;try{
  if(['plde','depl','study'].includes(resume.dir))el(resume.dir).checked=true;
  for(const field of ['source','scope','level','mode']){const node=el(field);if(Array.from(node.options).some(o=>o.value===resume[field]))node.value=resume[field]}
  el('typing').checked=!!resume.typing;el('autoNext').checked=resume.auto!==false;changeMode();list=!!resume.list;page=Math.max(0,Number(resume.page)||0);
- if(Array.isArray(resume.ids)&&resume.ids.every(j=>Number.isInteger(j)&&j>=0&&j<cards.length)){ids=resume.ids;pos=Math.max(0,Math.min(ids.length,Number(resume.pos)||0));if(list&&studying())ids.forEach((j,i)=>cards[j].style.order=i)}
- if(list&&Number.isInteger(resume.anchor)){const n=ids.indexOf(resume.anchor);if(n>=0)page=Math.floor(n/pageSize)}
+ if(Array.isArray(resume.ids)&&resume.ids.every(j=>Number.isInteger(j)&&j>=0&&j<cards.length)&&new Set(resume.ids).size===resume.ids.length){ids=resume.ids.slice();pos=Math.max(0,Math.min(ids.length,Math.trunc(Number(resume.pos)||0)));if(list&&studying())ids.forEach((j,i)=>cards[j].style.order=i)}
+ // A position in a shuffled or filtered list is not the identity of a card.
+ const anchor=Number.isInteger(resume.cardIndex)?resume.cardIndex:resume.anchor;
+ if(Number.isInteger(anchor)&&anchor>=0&&anchor<cards.length){const n=ids.indexOf(anchor);if(n>=0){pos=n;if(list)page=Math.floor(n/pageSize)}}
+ if(!list&&resume.ended===true)pos=ids.length;
  render();typing();
- if(list&&Number.isInteger(resume.anchor)&&host.contains(cards[resume.anchor])){const c=cards[resume.anchor],meter=el('meter');const y=window.scrollY+c.getBoundingClientRect().top-(meter?Math.max(0,meter.getBoundingClientRect().bottom):0)-12;window.scrollTo(0,Math.max(0,y))}
+ if(list&&Number.isInteger(anchor)&&host.contains(cards[anchor])){const c=cards[anchor],meter=el('meter');const y=window.scrollY+c.getBoundingClientRect().top-(meter?Math.max(0,meter.getBoundingClientRect().bottom):0)-12;window.scrollTo(0,Math.max(0,y))}
  }catch(e){restart(false)}finally{restoring=false;lastSignature=JSON.stringify(sessionData())}}
  let page=0;const pageSize=30,`);
+t=t.replace("else if(el('autoNext').checked)timer=setTimeout(()=>move(1),350);", "else if(el('autoNext').checked){pendingAdvance=true;timer=setTimeout(()=>{pendingAdvance=false;move(1)},350)}");
+t=t.replace("function move(step){clearTimeout(timer);", "function move(step){pendingAdvance=false;clearTimeout(timer);");
+t=t.replace("function restart(shuffle){page=0;", "function restart(shuffle){pendingAdvance=false;page=0;");
+t=t.replace("function render(){const pages=", "function render(){pendingAdvance=false;const pages=");
+t=t.replace("let sessionReady=false, restoring=false,", "let pendingAdvance=false, sessionReady=false, restoring=false,");
+t=t.replace("el('viewStudy').onclick=el('list').onclick=()=>{list=!list;restart(false)};", "el('viewStudy').onclick=el('list').onclick=()=>{const anchor=sessionData().cardIndex;const n=ids.indexOf(anchor);list=!list;if(n>=0){pos=n;page=Math.floor(n/pageSize)}restoring=true;try{render();if(list&&n>=0){const c=cards[anchor],meter=el('meter');window.scrollTo(0,Math.max(0,window.scrollY+c.getBoundingClientRect().top-(meter?Math.max(0,meter.getBoundingClientRect().bottom):0)-12))}}finally{restoring=false}persistSession()};");
 t=t.replace("el('typing').onchange=()=>{closeAll();typing()};", "el('typing').onchange=()=>{closeAll();typing();persistSession()};");
-t=t.replace("el('autoNext').onchange=()=>clearTimeout(timer);", "el('autoNext').onchange=()=>{clearTimeout(timer);persistSession()};");
+t=t.replace("el('autoNext').onchange=()=>clearTimeout(timer);", "el('autoNext').onchange=()=>{pendingAdvance=false;clearTimeout(timer);persistSession()};");
 t=t.replace("changeMode();el('fallback').hidden=true;",`let resume=null;try{resume=JSON.parse(localStorage.getItem('pwa_session')||'null')}catch(e){}
 changeMode();restoreSession(resume);lastSignature=JSON.stringify(sessionData());sessionReady=true;
 // Save actual scroll position in list mode, not programmatic scrolling during restore.
 const armScroll=()=>{scrollIntent=Date.now()+1500};window.addEventListener('touchmove',armScroll,{passive:true});window.addEventListener('wheel',armScroll,{passive:true});window.addEventListener('pointerdown',armScroll,{passive:true});window.addEventListener('keydown',armScroll);
 window.addEventListener('scroll',()=>{if(!list||restoring||Date.now()>scrollIntent)return;clearTimeout(scrollTimer);scrollTimer=setTimeout(persistSession,180)},{passive:true});
-window.addEventListener('pagehide',()=>{if(list&&Date.now()<=scrollIntent)persistSession()});
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&list&&Date.now()<=scrollIntent)persistSession()});
-el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.3';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.addEventListener('fiszki-cloud-session',e=>{restoreSession(e.detail.session);el('pwa-diag').textContent='Przywrócono ostatnią pozycję · 6.3'});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key})}`);return open+t+close;});
+function flushPosition(){if(pendingAdvance){pendingAdvance=false;clearTimeout(timer);move(1)}if(!list||Date.now()<=scrollIntent)persistSession()}
+window.addEventListener('pagehide',flushPosition);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPosition()});
+// Save synchronously before leaving the deck so the library reads the latest card.
+document.addEventListener('click',e=>{if(e.target.closest('#pwa-library-link'))flushPosition()},true);
+el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.4';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.addEventListener('fiszki-cloud-session',e=>{restoreSession(e.detail.session);el('pwa-diag').textContent='Przywrócono ostatnią pozycję · 6.4'});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key})}`);return open+t+close;});
 if(optimized){
  // Inert template keeps all 3000 cards available without including them in the live document.
- html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.3…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
+ html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.4…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
  html=html.replace(/body:has\(#fallback:not\(\[hidden\]\)\)[^{}]*\{[^{}]*\}/g,'').replace(/body:has\(#mix:checked\) article\{[^{}]*\}/g,'').replace(/content-visibility:auto;contain-intrinsic-size:auto 320px/g,'');
 }
-const bootTag='<script src="./sync.js?v=63"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
+const bootTag='<script src="./sync.js?v=64"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
 const head=/<head(?:\s[^>]*)?>/i;
 if(head.test(html))html=html.replace(head,m=>m+bootTag);else if(/<\/title>/i.test(html))html=html.replace(/<\/title>/i,m=>m+bootTag);else html=html.replace(/<html(?:\s[^>]*)?>/i,m=>m+bootTag);
 const compatibility=optimized?'':'<p role="status" style="padding:12px;background:#fff0d9;color:#7a261b">Tryb zgodności: ten plik ma inny układ kodu. Optymalizacja kart nie została zastosowana. Jeśli przyciski nie reagują, wróć do biblioteki i prześlij oryginalny plik do sprawdzenia.</p>';
