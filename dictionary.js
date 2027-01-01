@@ -1,6 +1,6 @@
 "use strict";
 const $=id=>document.getElementById(id);let size=17,navHistory=[],seq=0,ready=false,importing=false,lastSearch=null;
-let worker;try{worker=new Worker('./dictionary-worker.js?v=614')}catch(e){$('dictState').textContent='Nie można uruchomić silnika słownika: '+e.message;throw e}
+let worker;try{worker=new Worker('./dictionary-worker.js?v=615')}catch(e){$('dictState').textContent='Nie można uruchomić silnika słownika: '+e.message;throw e}
 $('dictPick').onclick=()=>$('dictFile').click();
 function el(p,t,v){const a=document.createElement(t);a.textContent=v||'';p.appendChild(a);return a}
 function choice(v,fn){const b=el($('choices'),'button',v);b.type='button';b.onclick=fn;return b}
@@ -105,23 +105,32 @@ function render(r, highlightRegex) {
 
   var badgeText = (r[0] === 'pl' ? 'PL → DE' : 'DE → PL') +
     (r[2] === 'fulltext' ? '   ·   TRAFIENIE W TREŚCI' : (r[2] ? '   ·   FORMA PODSTAWOWA' : '   ·   HASŁO'));
-  el(a, 'small', badgeText);
+  var meta=el(a,'div','');meta.className='art-meta';el(meta, 'small', badgeText);
 
   var headWrap = document.createElement('div');
   headWrap.className = 'art-head';
   var h2 = el(headWrap, 'h2', '');
+  h2.lang=r[0]==='pl'?'pl':'de';
   appendInteractiveText(h2, normalizePwnText(r[1][0]), highlightRegex);
 
   var copyBtn = document.createElement('button');
   copyBtn.type = 'button';
   copyBtn.className = 'copy-btn';
-  copyBtn.textContent = '📋 Kopiuj hasło';
-  copyBtn.onclick = function() {
-    if (navigator.clipboard) navigator.clipboard.writeText(r[1][0]);
-    copyBtn.textContent = '✔ Skopiowano';
-    setTimeout(function() { copyBtn.textContent = '📋 Kopiuj hasło'; }, 1200);
+  copyBtn.textContent = '📋 Kopiuj';
+  copyBtn.setAttribute('aria-label','Kopiuj hasło');
+  copyBtn.onclick = async function() {
+    try {
+      if(navigator.clipboard) await navigator.clipboard.writeText(r[1][0]);
+      else throw Error('Brak dostępu do schowka');
+      copyBtn.textContent='✓ Skopiowano';
+    } catch(e) {
+      const field=document.createElement('textarea');field.value=r[1][0];field.style.cssText='position:fixed;left:0;top:0;opacity:0';document.body.append(field);
+      field.focus();field.select();let ok=false;try{ok=document.execCommand('copy')}catch(_){}field.remove();
+      copyBtn.textContent=ok?'✓ Skopiowano':'Nie skopiowano';
+    }
+    setTimeout(()=>{copyBtn.textContent='📋 Kopiuj'},1400);
   };
-  headWrap.appendChild(copyBtn);
+  meta.appendChild(copyBtn);
   a.appendChild(headWrap);
   el(a, 'hr');
 
@@ -141,15 +150,33 @@ function render(r, highlightRegex) {
 
 function controls(){for(const id of ['q','lang','mode','ftQuickBtn'])$(id).disabled=importing||!ready;$('search').querySelector('[type=submit]').disabled=importing||!ready;$('dictFile').disabled=importing;$('dictPick').disabled=importing;}
 function run(history=true){const raw=$('q').value.trim(), lang=$('lang').value, mode=$('mode').value;
- if(!ready||importing)return; if(history&&lastSearch&&lastSearch.q!==raw)navHistory.push(lastSearch);lastSearch={q:raw,lang,mode};updateBackBtn();
+ if(!ready||importing)return; if(history&&lastSearch&&lastSearch.q!==raw)navHistory.push(lastSearch);lastSearch={q:raw,lang,mode};if(raw)try{sessionStorage.setItem('pwn:last-query',JSON.stringify(lastSearch))}catch(_){}updateBackBtn();
  const id=++seq;$('choices').replaceChildren();$('out').replaceChildren();$('formsInfo').style.display='none';window.scrollTo(0,0);
  if(!raw){worker.postMessage({type:'cancel',id});$('dictCancel').hidden=true;$('status').textContent='Wpisz hasło lub frazę.';return;}
  $('status').textContent='Szukam…';$('dictCancel').hidden=false;worker.postMessage({type:'search',id,raw,lang,mode});}
 $('search').onsubmit=e=>{e.preventDefault();run()};$('ftQuickBtn').onclick=()=>{$('mode').value='fulltext';run()};$('lang').onchange=()=>run(false);$('mode').onchange=()=>run(false);
-$('minus').onclick=()=>{$('out').style.fontSize=(size=Math.max(13,size-1))+'px'};$('plus').onclick=()=>{$('out').style.fontSize=(size=Math.min(32,size+1))+'px'};
+const measure=document.createElement('canvas').getContext('2d');
+function fitHeadings(){for(const h of $('out').querySelectorAll('h2')){h.style.fontSize='';const base=parseFloat(getComputedStyle(h).fontSize), width=h.clientWidth;if(!width||!measure)continue;const cs=getComputedStyle(h);measure.font=`${cs.fontWeight} ${base}px ${cs.fontFamily}`;const longest=Math.max(0,...h.textContent.split(/\s+/).map(w=>measure.measureText(w).width));if(longest>width-2)h.style.fontSize=Math.max(Math.min(base,16),Math.floor(base*(width-2)/longest))+'px';}}
+function setSize(value){size=value;$('out').style.fontSize=size+'px';$('out').style.setProperty('--dict-size',size+'px');fitHeadings()}
+$('minus').onclick=()=>setSize(Math.max(13,size-1));$('plus').onclick=()=>setSize(Math.min(32,size+1));
+function bottomSize(){document.body.style.setProperty('--pwn-bottom-height',($('dict-bottom').offsetHeight+12)+'px')}
+let lastOutWidth=0;if(window.ResizeObserver){new ResizeObserver(entries=>{const w=entries[0].contentRect.width;if(w!==lastOutWidth){lastOutWidth=w;fitHeadings()}}).observe($('out'));new ResizeObserver(bottomSize).observe($('dict-bottom'))}window.addEventListener('resize',()=>{fitHeadings();bottomSize()});bottomSize();
 $('dictCancel').onclick=()=>{worker.postMessage({type:'cancel',id:++seq});$('dictCancel').hidden=true;$('status').textContent='Wyszukiwanie przerwane.'};
 $('dictManage').onclick=()=>{$('dictImport').hidden=!$('dictImport').hidden};
-$('dictClose').onclick=()=>{if(importing&&!confirm('Przerwać import słownika? Dotychczasowy słownik pozostanie zachowany.'))return;if(window.parent!==window)window.parent.postMessage({type:'fiszki-pwn-close'},location.origin);else location.href='./index.html?library=1'};
+const embedded=window.parent!==window;
+let closing=false;
+function closeDictionary(){if(closing)return;if(importing&&!confirm('Przerwać import słownika?'))return;closing=true;if(embedded)window.parent.postMessage({type:'fiszki-pwn-close'},location.origin);else location.href='./index.html?library=1'}
+$('dictClose').onclick=()=>closeDictionary();$('dictReturn').onclick=()=>closeDictionary();
+if(!embedded){$('dictReturn').textContent='Wróć do biblioteki';$('dictClose').setAttribute('aria-label','Wróć do biblioteki')}
+window.addEventListener('message',e=>{if(embedded&&e.origin===location.origin&&e.source===window.parent&&e.data?.type==='fiszki-pwn-request-close')closeDictionary()});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'||(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==='f')){e.preventDefault();e.stopPropagation();closeDictionary()}});
+// Gest wyłącznie świadomy: przy wewnętrznej lewej krawędzi lub na nagłówku.
+let gesture=null;const blocked='button,input,select,textarea,a,[contenteditable],.w-link';
+document.addEventListener('touchstart',e=>{gesture=null;if(e.touches.length!==1||e.target.closest(blocked)||window.getSelection()?.toString())return;const t=e.touches[0],grip=!!e.target.closest('#dictGrip'),edge=t.clientX>=8&&t.clientX<=30;if(grip||edge)gesture={x:t.clientX,y:t.clientY,grip,edge}}, {passive:true});
+document.addEventListener('touchmove',e=>{if(e.touches.length!==1)gesture=null}, {passive:true});
+document.addEventListener('touchcancel',()=>gesture=null,{passive:true});
+document.addEventListener('touchend',e=>{const g=gesture;gesture=null;if(!g||!e.changedTouches.length||window.getSelection()?.toString())return;const t=e.changedTouches[0],dx=t.clientX-g.x,dy=t.clientY-g.y;if((g.edge&&dx>85&&Math.abs(dy)<dx*.45)||(g.grip&&dy>75&&Math.abs(dx)<dy*.45))closeDictionary()}, {passive:true});
+
 $('dictFile').onchange=e=>{const file=e.target.files[0];if(!file)return;importing=true;controls();worker.postMessage({type:'cancel',id:++seq});$('dictCancel').hidden=true;$('dictState').textContent='Importuję…';worker.postMessage({type:'import',file});e.target.value=''};
 worker.onmessage=e=>{const m=e.data;
  if(m.type==='state'){if(importing&&!m.imported)return;ready=!!m.ready;importing=false;controls();$('dictState').textContent=ready?'Gotowy offline · '+m.count.toLocaleString('pl-PL')+' artykułów.':'Brak słownika. Wybierz ZIP.';$('dictImport').hidden=ready;$('dictManage').hidden=!ready;if(ready)run(false);return}
@@ -161,7 +188,7 @@ worker.onmessage=e=>{const m=e.data;
  if(m.type==='error'){$('status').textContent='Błąd: '+m.error;return}
  if(m.type==='results'){const r=m.rows||[];$('status').textContent=r.length?'Liczba artykułów: '+m.total+(m.total>r.length?' · pokazano '+r.length:''):'Brak wyników dla „'+$('q').value+'”.';
  let rx=null;if(m.forms?.length){$('formsInfo').style.display='block';$('formsInfo').textContent='Uwzględnione formy: '+m.forms.slice(0,18).join(', ')+(m.forms.length>18?'… ('+m.forms.length+')':'');rx=m.groups?.length>1?buildPhraseRegex(m.groups):buildFormsRegex(m.forms)}
- r.forEach(x=>render(x,rx));if(!r.length&&$('lang').value)choice('Szukaj w obu kierunkach',()=>{$('lang').value='';run(false)});if(!r.length&&$('mode').value==='headword'){choice('Szukaj w treści (z odmianami)',()=>{$('mode').value='fulltext';run(false)});(m.suggestions||[]).forEach(s=>choice(s,()=>navigateTo(s,'headword')))}}};
+ r.forEach(x=>render(x,rx));fitHeadings();if(!r.length&&$('lang').value)choice('Szukaj w obu kierunkach',()=>{$('lang').value='';run(false)});if(!r.length&&$('mode').value==='headword'){choice('Szukaj w treści (z odmianami)',()=>{$('mode').value='fulltext';run(false)});(m.suggestions||[]).forEach(s=>choice(s,()=>navigateTo(s,'headword')))}}};
 worker.onerror=e=>{$('dictImport').hidden=false;$('dictState').textContent='Nie można uruchomić słownika: '+(e.message||'Sprawdź, czy wszystkie pliki aktualizacji zostały wgrane na GitHub. Odśwież aplikację.');$('status').textContent=$('dictState').textContent;importing=false;controls()};
-const params=new URLSearchParams(location.hash.slice(1)||location.search.slice(1));$('q').value=(params.get('q')||'').slice(0,160);$('lang').value=['pl','de'].includes(params.get('lang'))?params.get('lang'):'';
+const params=new URLSearchParams(location.hash.slice(1)||location.search.slice(1));let previous={};try{previous=JSON.parse(sessionStorage.getItem('pwn:last-query')||'{}')}catch(_){};const explicit=params.has('q'), initialLang=explicit?params.get('lang'):previous.lang;$('q').value=String(explicit?params.get('q')||'':previous.q||'').slice(0,160);$('lang').value=['pl','de'].includes(initialLang)?initialLang:'';if(!explicit&&previous.mode==='fulltext')$('mode').value='fulltext';if(embedded){$('dict-bottom-context').textContent=params.get('context')||'Powrót do aktualnej fiszki';window.parent.postMessage({type:'fiszki-pwn-ready'},location.origin)}
 controls();updateBackBtn();worker.postMessage({type:'state'});

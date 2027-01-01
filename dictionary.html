@@ -171,15 +171,33 @@
   }
 
 header{padding-top:calc(10px + env(safe-area-inset-top,0px));} footer{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))} #dictImport{border:1px solid #dfe6e2;background:white;border-radius:10px;padding:12px;margin-bottom:12px} #dictFile{width:100%;padding:8px 0;max-width:100%} #dictImport[hidden]{display:none} #status{white-space:pre-wrap} #q{min-width:120px} .nav-util{min-height:36px} #out article{overflow-wrap:anywhere} #dictCancel[hidden]{display:none}
+
+/* 6.15 – pełna szerokość hasła, stały pasek nawigacji. */
+body{padding-bottom:var(--pwn-bottom-height,100px)}
+header{padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}
+nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8px;width:100%;min-width:0;touch-action:pan-x}
+.brand-row .ver{flex:1;min-width:0;line-height:1.2} #dictClose{font-size:23px;min-width:44px;min-height:44px;line-height:1;flex:none}
+#lang{margin-left:0!important;flex:1;min-width:0} #mode{flex:2;min-width:0;max-width:100%}
+#minus,#plus{min-width:38px;min-height:40px} .tip-bar{font-size:11px}
+#search{gap:6px} #q{min-width:0;flex:1 1 120px} .ft-btn{max-width:100%;height:auto!important;min-height:36px;font-size:13px}
+.art-head{display:block;margin:7px 0 10px;width:100%}
+.art-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0}
+.art-meta small{flex:1;min-width:0} .copy-btn{flex:none;min-height:36px;white-space:nowrap}
+.art-head h2{width:100%;font-size:calc(var(--dict-size,17px)*1.53);line-height:1.18;overflow-wrap:anywhere;word-break:normal;hyphens:auto}
+.art-head h2 .w-link{hyphens:inherit;overflow-wrap:inherit}
+#dict-bottom{position:fixed;bottom:0;left:50%;transform:translateX(-50%);width:100%;max-width:860px;z-index:20;background:#e4eeeb;border-top:1px solid #c8d8d2;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));box-shadow:0 -2px 8px #182f3912}
+#dict-bottom-context{font-size:11px;text-align:center;color:#49616a;margin-bottom:5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#dict-bottom .actions{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.8fr);gap:8px}
+#dict-bottom button{min-height:46px;font-weight:650;padding:8px;line-height:1.2} #backBtn{background:white;border:1px solid #9bb9b0} #backBtn:disabled{opacity:.5;cursor:default}
+#dictReturn{background:#154f4c;color:white} #dictReturn:hover{background:#103d3b}
+@media(max-width:480px){main{padding:10px} article{padding:13px 14px} .tip-bar span:first-child{display:none} .tip-bar:has(#histInfo:empty){display:none} #lang{flex:1 1 100%;min-height:36px} #mode{flex:1 1 160px;min-height:36px} .brand-row small{font-size:11px} nav{gap:5px} #search button.search-btn{padding:0 12px} }
 </style>
 </head>
 <body>
 
 <header>
   <nav>
-    <b class="brand">PWN</b><button type="button" class="nav-util" id="dictClose">← Wróć</button>
-    <small class="ver">2010 · FULL-TEXT + ODMIANY</small>
-    <button type="button" class="nav-util" id="backBtn" title="Poprzednie hasło">← Wstecz</button>
+    <div class="brand-row" id="dictGrip"><b class="brand">PWN</b><small class="ver">2010 · FULL-TEXT + ODMIANY</small><button type="button" class="nav-util" id="dictClose" aria-label="Zamknij słownik" title="Zamknij słownik (Esc)">×</button></div>
     <select id="lang" aria-label="Kierunek" style="margin-left:auto;">
       <option value="">Oba kierunki (PL ↔ DE)</option>
       <option value="pl">PL → DE</option>
@@ -215,4 +233,5 @@ header{padding-top:calc(10px + env(safe-area-inset-top,0px));} footer{padding-bo
   Kliknięcie słowa w definicji przenosi do hasła · Przycisk „Wstecz” cofa do poprzedniego artykułu
 </footer>
 
-<script src="dictionary.js?v=614"></script></body></html>
+<div id="dict-bottom" role="navigation" aria-label="Nawigacja słownika"><div id="dict-bottom-context">Słownik PWN</div><div class="actions"><button type="button" id="backBtn" title="Poprzednie hasło">← Wstecz</button><button type="button" id="dictReturn">Wróć do fiszki</button></div></div>
+<script src="dictionary.js?v=615"></script></body></html>
