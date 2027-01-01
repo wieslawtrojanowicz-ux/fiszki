@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>Słowniki DE–PL · PWN i WikDict</title>
+<title>Słowniki DE–PL · PWN, WikDict i Duden</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -172,7 +172,7 @@
 
 header{padding-top:calc(10px + env(safe-area-inset-top,0px));} footer{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))} #dictImport{border:1px solid #dfe6e2;background:white;border-radius:10px;padding:12px;margin-bottom:12px} #dictFile{width:100%;padding:8px 0;max-width:100%} #dictImport[hidden]{display:none} #status{white-space:pre-wrap} #q{min-width:120px} .nav-util{min-height:36px} #out article{overflow-wrap:anywhere} #dictCancel[hidden]{display:none}
 
-/* 6.16 – pełna szerokość hasła, stały pasek nawigacji. */
+/* 6.17 – pełna szerokość hasła, stały pasek nawigacji. */
 body{padding-bottom:var(--pwn-bottom-height,100px)}
 header{padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}
 nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8px;width:100%;min-width:0;touch-action:pan-x}
@@ -199,12 +199,12 @@ nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8p
 
 <header>
   <nav>
-    <div class="brand-row" id="dictGrip"><b class="brand">Słowniki</b><small class="ver">PWN · WikDict</small><button type="button" class="nav-util" id="dictClose" aria-label="Zamknij słownik" title="Zamknij słownik (Esc)">×</button></div>
-    <select id="source" aria-label="Źródło słownikowe"><option value="all">Wszystkie słowniki</option><option value="pwn">PWN 2010</option><option value="wik">WikDict</option></select>
+    <div class="brand-row" id="dictGrip"><b class="brand">Słowniki</b><small class="ver">PWN · WikDict · Duden</small><button type="button" class="nav-util" id="dictClose" aria-label="Zamknij słownik" title="Zamknij słownik (Esc)">×</button></div>
+    <select id="source" aria-label="Źródło słownikowe"><option value="all">Wszystkie słowniki</option><option value="pwn">PWN 2010</option><option value="wik">WikDict</option><option value="duden">Duden (DE → DE)</option></select>
     <select id="lang" aria-label="Kierunek" style="margin-left:auto;">
       <option value="">Oba kierunki (PL ↔ DE)</option>
       <option value="pl">PL → DE</option>
-      <option value="de">DE → PL</option>
+      <option value="de">DE → PL / DE</option>
     </select>
     <select id="mode" aria-label="Tryb szukania">
       <option value="headword">Hasła + formy odmienione</option>
@@ -224,7 +224,7 @@ nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8p
   </div>
 </header>
 
-<main><section id="dictImport"><strong>Słowniki lokalne</strong><p id="dictState">Sprawdzam dostępność danych…</p><button type="button" id="dictPick" style="background:#154f4c;color:white;font-weight:600;min-height:44px">Importuj ZIP</button><input id="dictFile" type="file" accept=".zip,application/zip,application/x-zip-compressed" aria-label="Wybierz oryginalny plik ZIP słownika"><p><small>Wybierz oryginalny ZIP PWN lub jeden z plików dicthtml-pl-de.zip / dicthtml-de-pl.zip. Nie rozpakowuj.</small></p><small>Dane PWN (JSON) oraz WikDict (HTML jako tekst) są zapisywane lokalnie. Żaden kod z archiwów nie jest wykonywany.</small></section><button id="dictManage" type="button" hidden>Import / stan słowników</button> <details id="dictPriorityBox"><summary>Kolejność źródeł</summary><label for="priority">Pierwszy słownik w wynikach: </label><select id="priority"><option value="pwn">PWN</option><option value="wik">WikDict</option></select></details><button id="dictCancel" type="button" hidden>Przerwij wyszukiwanie</button>
+<main><section id="dictImport"><strong>Słowniki lokalne</strong><p id="dictState">Sprawdzam dostępność danych…</p><button type="button" id="dictPick" style="background:#154f4c;color:white;font-weight:600;min-height:44px">Importuj ZIP</button><input id="dictFile" type="file" accept=".zip,application/zip,application/x-zip-compressed" aria-label="Wybierz oryginalny plik ZIP słownika"><p><small>Wybierz oryginalny ZIP PWN lub jeden z plików dicthtml-pl-de.zip / dicthtml-de-pl.zip lub deu-deu_Duden_10.zip. Nie rozpakowuj.</small></p><small>Dane PWN, WikDict i Duden są zapisywane lokalnie. Żaden kod z archiwów nie jest wykonywany.</small></section><button id="dictManage" type="button" hidden>Import / stan słowników</button> <details id="dictPriorityBox"><summary>Kolejność źródeł</summary><label for="priority">Pierwszy słownik w wynikach: </label><select id="priority"><option value="pwn">PWN</option><option value="wik">WikDict</option><option value="duden">Duden (DE → DE)</option></select></details><button id="dictCancel" type="button" hidden>Przerwij wyszukiwanie</button>
   <div id="status" role="status"></div>
   <div id="formsInfo" class="forms-badge" style="display:none;"></div>
   <div class="row" id="choices"></div>
@@ -233,8 +233,9 @@ nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8p
 
 <footer>
   Wielki słownik PWN 2010 · lokalna kopia prywatna<br>WikDict / Wiktionary · <a href="https://www.wikdict.com/" target="_blank" rel="noopener">WikDict – źródło i informacje licencyjne</a> · CC BY-SA (informacje na stronie źródła) · dane importowane lokalnie<br>
+  Duden – Das große Wörterbuch der deutschen Sprache, 4. wyd., 2012 · lokalna kopia użytkownika<br>
   Kliknięcie słowa w definicji przenosi do hasła · Przycisk „Wstecz” cofa do poprzedniego artykułu
 </footer>
 
 <div id="dict-bottom" role="navigation" aria-label="Nawigacja słownika"><div id="dict-bottom-context">Słowniki DE–PL</div><div class="actions"><button type="button" id="backBtn" title="Poprzednie hasło">← Wstecz</button><button type="button" id="dictReturn">Wróć do fiszki</button></div></div>
-<script src="dictionary.js?v=616"></script></body></html>
+<script src="dictionary.js?v=617"></script></body></html>

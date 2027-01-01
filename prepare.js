@@ -182,7 +182,7 @@ window.addEventListener('pagehide',flushPosition);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPosition()});
 // Save synchronously before leaving the deck so the library reads the latest card.
 document.addEventListener('click',e=>{if(e.target.closest('#pwa-library-link,#pwa-dock-library'))flushPosition()},true);
-el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.16';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.addEventListener('fiszki-cloud-session',e=>{restoreSession(e.detail.session);el('pwa-diag').textContent='Przywrócono ostatnią pozycję · 6.16'});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key,identity:${JSON.stringify(d.identity)}})}`);return open+t+close;});
+el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.17';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.addEventListener('fiszki-cloud-session',e=>{restoreSession(e.detail.session);el('pwa-diag').textContent='Przywrócono ostatnią pozycję · 6.17'});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key,identity:${JSON.stringify(d.identity)}})}`);return open+t+close;});
 if(optimized){
  // Add a small explanation below the chapter selector only for recognized scope engines.
  if(html.includes('function updateScopeProgress(){'))html=html.replace(/(<select\b[^>]*\bid=["']scope["'][^>]*>[\s\S]*?<\/select>)/i,'$1<p id="pwa-scope-note" style="font-size:13px;margin:3px 0 8px;color:#536564">Umiem / wszystkie</p>');
@@ -191,16 +191,16 @@ if(optimized){
  html=html.replace(/(<section\b[^>]*\bid=["']nav["'][^>]*>[\s\S]*?)(<\/section>)/i,(m,a,z)=>a+'<a id="pwa-dock-library" href="./index.html?library=1">Biblioteka</a>'+z);
  html=html.replace(/(<meta\b[^>]*name=["']?viewport["']?[^>]*content=["'])([^"']*)(["'][^>]*>)/i,(m,a,c,z)=>a+c+(c.includes('viewport-fit')?'':',viewport-fit=cover')+z);
  // Inert template keeps all 3000 cards available without including them in the live document.
- html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.16…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
+ html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.17…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
  html=html.replace(/body:has\(#fallback:not\(\[hidden\]\)\)[^{}]*\{[^{}]*\}/g,'').replace(/body:has\(#mix:checked\) article\{[^{}]*\}/g,'').replace(/content-visibility:auto;contain-intrinsic-size:auto 320px/g,'');
 }
-const bootTag='<script src="./identity.js?v=616"></script><script src="./safety.js?v=616"></script><script src="./sync.js?v=616"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
+const bootTag='<script src="./identity.js?v=617"></script><script src="./safety.js?v=617"></script><script src="./sync.js?v=617"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
 const head=/<head(?:\s[^>]*)?>/i;
 if(head.test(html))html=html.replace(head,m=>m+bootTag);else if(/<\/title>/i.test(html))html=html.replace(/<\/title>/i,m=>m+bootTag);else html=html.replace(/<html(?:\s[^>]*)?>/i,m=>m+bootTag);
 const compatibility=optimized?'':'<p role="status" style="padding:12px;background:#fff0d9;color:#7a261b">Tryb zgodności: ten plik ma inny układ kodu. Optymalizacja kart nie została zastosowana. Jeśli przyciski nie reagują, wróć do biblioteki i prześlij oryginalny plik do sprawdzenia.</p>';
 if(compatibility)html=html.replace(/<body(?:\s[^>]*)?>/i,m=>m+compatibility);
 const layout=optimized?`<style>
-/* 6.16: aligned cards, stable controls and filter-aware rating navigation. */
+/* 6.17: aligned cards, stable controls and filter-aware rating navigation. */
 body{--pwa-nav-height:56px;--pwa-rating-height:68px;--pwa-bottom:env(safe-area-inset-bottom,0px);--pwa-dock-width:min(100%,720px)}
 #pwa-dock-library{display:none}
 #pwa-view-picker{margin:12px 0;display:grid;gap:5px;font-size:14px;color:#182f33}
@@ -243,7 +243,7 @@ body:not(.pwa-single):has(#pwa-view-picker) #pwa-library-link{display:none!impor
 @media (pointer:coarse){body.pwa-single:has(.type-input:focus) #deck .rating,body.pwa-single:has(.type-input:focus) #nav{position:static;transform:none;width:100%;height:auto;margin:12px 0;box-shadow:none}body.pwa-single:has(.type-input:focus) #deck .rating{padding:10px 0;background:transparent}body.pwa-single:has(.type-input:focus) #nav{display:grid}}
 @media(max-width:360px){#deck .rating label{gap:4px}#deck .rating input{flex-basis:15px;width:15px;height:15px}}
 </style>`:'';
-const bar='<script src="./dictionary-bridge.js?v=616"></script>'+layout+'<style>#deck{overflow-anchor:none}#deck article{position:relative}body{padding-bottom:90px!important}#pwa-library-link{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));right:12px;z-index:2147483647;background:#182f33;color:#fff;padding:12px 16px;border-radius:12px;text-decoration:none;font:600 16px system-ui;box-shadow:0 2px 8px #0004}</style><a id="pwa-library-link" href="./index.html?library=1">← Biblioteka</a>';
+const bar='<script src="./dictionary-bridge.js?v=617"></script>'+layout+'<style>#deck{overflow-anchor:none}#deck article{position:relative}body{padding-bottom:90px!important}#pwa-library-link{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));right:12px;z-index:2147483647;background:#182f33;color:#fff;padding:12px 16px;border-radius:12px;text-decoration:none;font:600 16px system-ui;box-shadow:0 2px 8px #0004}</style><a id="pwa-library-link" href="./index.html?library=1">← Biblioteka</a>';
 return /<\/body\s*>/i.test(html)?html.replace(/<\/body\s*>/i,bar+'$&'):html.replace(/<\/html\s*>/i,bar+'$&')}
 
 

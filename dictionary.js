@@ -1,8 +1,8 @@
 "use strict";
 const $=id=>document.getElementById(id);let size=17,navHistory=[],seq=0,ready=false,importing=false,lastSearch=null;
-function sourceState(s={}){return ['PWN: '+(s.pwn?s.pwn.toLocaleString('pl-PL'):'brak'),'WikDict PL → DE: '+(s.wikPl?s.wikPl.toLocaleString('pl-PL'):'brak'),'WikDict DE → PL: '+(s.wikDe?s.wikDe.toLocaleString('pl-PL'):'brak')].join('\n')}
+function sourceState(s={}){return ['PWN: '+(s.pwn?s.pwn.toLocaleString('pl-PL'):'brak'),'WikDict PL → DE: '+(s.wikPl?s.wikPl.toLocaleString('pl-PL'):'brak'),'WikDict DE → PL: '+(s.wikDe?s.wikDe.toLocaleString('pl-PL'):'brak'),'Duden DE → DE: '+(s.duden?s.duden.toLocaleString('pl-PL'):'brak')].join('\n')}
 try{$('source').value=localStorage.getItem('dict:source')||'all';$('priority').value=localStorage.getItem('dict:priority')||'pwn'}catch(_){};if(!$('source').value)$('source').value='all';if(!$('priority').value)$('priority').value='pwn';
-let worker;try{worker=new Worker('./dictionary-worker.js?v=616')}catch(e){$('dictState').textContent='Nie można uruchomić silnika słownika: '+e.message;throw e}
+let worker;try{worker=new Worker('./dictionary-worker.js?v=617')}catch(e){$('dictState').textContent='Nie można uruchomić silnika słownika: '+e.message;throw e}
 $('dictPick').onclick=()=>$('dictFile').click();
 function el(p,t,v){const a=document.createElement(t);a.textContent=v||'';p.appendChild(a);return a}
 function choice(v,fn){const b=el($('choices'),'button',v);b.type='button';b.onclick=fn;return b}
@@ -105,7 +105,7 @@ function render(r, highlightRegex) {
       v = normalizePwnText(r[1][1]),
       k = r[3];
 
-  var badgeText = (r[4]==='wik'?'WikDict':'PWN 2010')+' · '+(r[0] === 'pl' ? 'PL → DE' : 'DE → PL') +
+  var badgeText = (r[4]==='duden'?'Duden 2012':r[4]==='wik'?'WikDict':'PWN 2010')+' · '+(r[4]==='duden'?'DE → DE':r[0] === 'pl' ? 'PL → DE' : 'DE → PL') +
     (r[2] === 'fulltext' ? '   ·   TRAFIENIE W TREŚCI' : (r[2] ? '   ·   FORMA PODSTAWOWA' : '   ·   HASŁO'));
   var meta=el(a,'div','');meta.className='art-meta';el(meta, 'small', badgeText);
 
@@ -156,7 +156,7 @@ function run(history=true){const raw=$('q').value.trim(), lang=$('lang').value, 
  const id=++seq;$('choices').replaceChildren();$('out').replaceChildren();$('formsInfo').style.display='none';window.scrollTo(0,0);
  if(!raw){worker.postMessage({type:'cancel',id});$('dictCancel').hidden=true;$('status').textContent='Wpisz hasło lub frazę.';return;}
  $('status').textContent='Szukam…';$('dictCancel').hidden=false;worker.postMessage({type:'search',id,raw,lang,mode,source,priority});}
-$('search').onsubmit=e=>{e.preventDefault();run()};$('ftQuickBtn').onclick=()=>{$('mode').value='fulltext';run()};$('lang').onchange=()=>run(false);$('mode').onchange=()=>run(false);$('source').onchange=()=>{try{localStorage.setItem('dict:source',$('source').value)}catch(_){}run(false)};$('priority').onchange=()=>{try{localStorage.setItem('dict:priority',$('priority').value)}catch(_){}run(false)};
+$('search').onsubmit=e=>{e.preventDefault();run()};$('ftQuickBtn').onclick=()=>{$('mode').value='fulltext';run()};$('lang').onchange=()=>{if($('lang').value==='pl'&&$('source').value==='duden')$('source').value='all';run(false)};$('mode').onchange=()=>run(false);$('source').onchange=()=>{if($('source').value==='duden')$('lang').value='de';try{localStorage.setItem('dict:source',$('source').value)}catch(_){}run(false)};$('priority').onchange=()=>{try{localStorage.setItem('dict:priority',$('priority').value)}catch(_){}run(false)};
 const measure=document.createElement('canvas').getContext('2d');
 function fitHeadings(){for(const h of $('out').querySelectorAll('h2')){h.style.fontSize='';const base=parseFloat(getComputedStyle(h).fontSize), width=h.clientWidth;if(!width||!measure)continue;const cs=getComputedStyle(h);measure.font=`${cs.fontWeight} ${base}px ${cs.fontFamily}`;const longest=Math.max(0,...h.textContent.split(/\s+/).map(w=>measure.measureText(w).width));if(longest>width-2)h.style.fontSize=Math.max(Math.min(base,16),Math.floor(base*(width-2)/longest))+'px';}}
 function setSize(value){size=value;$('out').style.fontSize=size+'px';$('out').style.setProperty('--dict-size',size+'px');fitHeadings()}
@@ -182,15 +182,15 @@ document.addEventListener('touchend',e=>{const g=gesture;gesture=null;if(!g||!e.
 $('dictFile').onchange=e=>{const file=e.target.files[0];if(!file)return;importing=true;controls();worker.postMessage({type:'cancel',id:++seq});$('dictCancel').hidden=true;$('dictState').textContent='Importuję…';worker.postMessage({type:'import',file});e.target.value=''};
 worker.onmessage=e=>{const m=e.data;
  if(m.type==='state'){if(importing&&!m.imported)return;ready=!!m.ready;importing=false;controls();$('dictState').textContent=(ready?'Gotowe lokalnie · '+m.count.toLocaleString('pl-PL')+' artykułów.':'Brak słowników. Wybierz ZIP.')+'\n'+sourceState(m.sources);$('dictImport').hidden=ready;$('dictManage').hidden=!ready;if(ready)run(false);return}
- if(m.type==='import-progress'){$('dictState').textContent='Import: '+m.done+' / '+m.total+' pakietów…';return}
+ if(m.type==='import-progress'){$('dictState').textContent='Import '+(m.source||'słownika')+': '+m.done+' / '+m.total+'…';return}
  if(m.type==='import-error'){importing=false;controls();$('dictState').textContent='Import nieudany: '+m.error;return}
  if(m.id!==seq)return;
  if(m.type==='progress'){$('status').textContent=m.text;return}
  $('dictCancel').hidden=true;
  if(m.type==='error'){$('status').textContent='Błąd: '+m.error;return}
- if(m.type==='results'){const r=m.rows||[];$('status').textContent=r.length?'Liczba artykułów: '+m.total+(m.sourceTotals?' · PWN: '+m.sourceTotals.pwn+' · WikDict: '+m.sourceTotals.wik:'')+(m.total>r.length?' · pokazano '+r.length:''):'Brak wyników dla „'+$('q').value+'”.';
+ if(m.type==='results'){const r=m.rows||[];$('status').textContent=r.length?'Liczba artykułów: '+m.total+(m.sourceTotals?' · PWN: '+m.sourceTotals.pwn+' · WikDict: '+m.sourceTotals.wik+' · Duden: '+m.sourceTotals.duden:'')+(m.total>r.length?' · pokazano '+r.length:''):'Brak wyników dla „'+$('q').value+'”.';
  let rx=null;if(m.forms?.length){$('formsInfo').style.display='block';$('formsInfo').textContent='Uwzględnione formy: '+m.forms.slice(0,18).join(', ')+(m.forms.length>18?'… ('+m.forms.length+')':'');rx=m.groups?.length>1?buildPhraseRegex(m.groups):buildFormsRegex(m.forms)}
  r.forEach(x=>render(x,rx));fitHeadings();if(!r.length&&$('source').value!=='all')choice('Szukaj we wszystkich słownikach',()=>{$('source').value='all';run(false)});if(!r.length&&$('lang').value)choice('Szukaj w obu kierunkach',()=>{$('lang').value='';run(false)});if(!r.length&&$('mode').value==='headword'){choice('Szukaj w treści (z odmianami)',()=>{$('mode').value='fulltext';run(false)});(m.suggestions||[]).forEach(s=>choice(s,()=>navigateTo(s,'headword')))}}};
 worker.onerror=e=>{$('dictImport').hidden=false;$('dictState').textContent='Nie można uruchomić słownika: '+(e.message||'Sprawdź, czy wszystkie pliki aktualizacji zostały wgrane na GitHub. Odśwież aplikację.');$('status').textContent=$('dictState').textContent;importing=false;controls()};
-const params=new URLSearchParams(location.hash.slice(1)||location.search.slice(1));let previous={};try{previous=JSON.parse(sessionStorage.getItem('pwn:last-query')||'{}')}catch(_){};const explicit=params.has('q'), initialLang=explicit?params.get('lang'):previous.lang;$('q').value=String(explicit?params.get('q')||'':previous.q||'').slice(0,160);$('lang').value=['pl','de'].includes(initialLang)?initialLang:'';if(!explicit&&previous.mode==='fulltext')$('mode').value='fulltext';if(embedded){$('dict-bottom-context').textContent=params.get('context')||'Powrót do aktualnej fiszki';window.parent.postMessage({type:'fiszki-pwn-ready'},location.origin)}
+const params=new URLSearchParams(location.hash.slice(1)||location.search.slice(1));let previous={};try{previous=JSON.parse(sessionStorage.getItem('pwn:last-query')||'{}')}catch(_){};const explicit=params.has('q'), initialLang=explicit?params.get('lang'):previous.lang;$('q').value=String(explicit?params.get('q')||'':previous.q||'').slice(0,160);$('lang').value=['pl','de'].includes(initialLang)?initialLang:'';if($('source').value==='duden'){if(initialLang==='pl')$('source').value='all';else $('lang').value='de'}if(!explicit&&previous.mode==='fulltext')$('mode').value='fulltext';if(embedded){$('dict-bottom-context').textContent=params.get('context')||'Powrót do aktualnej fiszki';window.parent.postMessage({type:'fiszki-pwn-ready'},location.origin)}
 controls();updateBackBtn();worker.postMessage({type:'state'});
