@@ -48,7 +48,17 @@ t=t.replace("if(list&&studying())ids.forEach((j,i)=>cards[j].style.order=i)", "i
 t=t.replace("clearTimeout(timer);marks()[j]=v;","clearTimeout(timer);try{const latest=JSON.parse(localStorage.getItem(key)||'null');if(latest?.plde&&latest?.depl)state=latest}catch(_){}marks()[j]=v;");
 t=t.replace("localStorage.setItem(key,JSON.stringify(state));","localStorage.setItem(key,JSON.stringify(state));if(window.FiszkiCloud)window.FiszkiCloud.changed();");
 t=t.replace(' stats();\n}',` stats();
+ document.body.classList.toggle('pwa-single',!list);
+ document.body.classList.toggle('pwa-single-rated',!list&&!studying()&&current.length>0);
  if(typeof restoreView==='function')restoreView();
+ // Keep the new question at the same top edge below the sticky meter. A long
+ // answer can be scrolled freely; do not jump when it is revealed or rated.
+ if(!list&&changed&&current.length&&(!previous.length||oldDeckTop<window.innerHeight)){
+  const top=meter&&!meter.hidden&&!studying()?Math.max(0,meter.offsetHeight):0;
+  const y=Math.max(0,window.scrollY+host.getBoundingClientRect().top-top-8);
+  const root=document.documentElement,before=root.style.scrollBehavior;
+  root.style.scrollBehavior='auto';window.scrollTo(0,y);root.style.scrollBehavior=before;
+ }
  persistSession();
 }`);
 // Do not write a default session during initial render or cloud restoration.
@@ -89,19 +99,49 @@ function flushPosition(){if(pendingAdvance){pendingAdvance=false;clearTimeout(ti
 window.addEventListener('pagehide',flushPosition);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPosition()});
 // Save synchronously before leaving the deck so the library reads the latest card.
-document.addEventListener('click',e=>{if(e.target.closest('#pwa-library-link'))flushPosition()},true);
-el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.5';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.addEventListener('fiszki-cloud-session',e=>{restoreSession(e.detail.session);el('pwa-diag').textContent='Przywrócono ostatnią pozycję · 6.5'});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key,identity:${JSON.stringify(d.identity)}})}`);return open+t+close;});
+document.addEventListener('click',e=>{if(e.target.closest('#pwa-library-link,#pwa-dock-library'))flushPosition()},true);
+el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.6';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.addEventListener('fiszki-cloud-session',e=>{restoreSession(e.detail.session);el('pwa-diag').textContent='Przywrócono ostatnią pozycję · 6.6'});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key,identity:${JSON.stringify(d.identity)}})}`);return open+t+close;});
 if(optimized){
+ html=html.replace(/(<section\b[^>]*\bid=["']nav["'][^>]*>[\s\S]*?)(<\/section>)/i,(m,a,z)=>a+'<a id="pwa-dock-library" href="./index.html?library=1">Biblioteka</a>'+z);
+ html=html.replace(/(<meta\b[^>]*name=["']?viewport["']?[^>]*content=["'])([^"']*)(["'][^>]*>)/i,(m,a,c,z)=>a+c+(c.includes('viewport-fit')?'':',viewport-fit=cover')+z);
  // Inert template keeps all 3000 cards available without including them in the live document.
- html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.5…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
+ html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.6…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
  html=html.replace(/body:has\(#fallback:not\(\[hidden\]\)\)[^{}]*\{[^{}]*\}/g,'').replace(/body:has\(#mix:checked\) article\{[^{}]*\}/g,'').replace(/content-visibility:auto;contain-intrinsic-size:auto 320px/g,'');
 }
-const bootTag='<script src="./identity.js?v=65"></script><script src="./safety.js?v=65"></script><script src="./sync.js?v=65"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
+const bootTag='<script src="./identity.js?v=66"></script><script src="./safety.js?v=66"></script><script src="./sync.js?v=66"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
 const head=/<head(?:\s[^>]*)?>/i;
 if(head.test(html))html=html.replace(head,m=>m+bootTag);else if(/<\/title>/i.test(html))html=html.replace(/<\/title>/i,m=>m+bootTag);else html=html.replace(/<html(?:\s[^>]*)?>/i,m=>m+bootTag);
 const compatibility=optimized?'':'<p role="status" style="padding:12px;background:#fff0d9;color:#7a261b">Tryb zgodności: ten plik ma inny układ kodu. Optymalizacja kart nie została zastosowana. Jeśli przyciski nie reagują, wróć do biblioteki i prześlij oryginalny plik do sprawdzenia.</p>';
 if(compatibility)html=html.replace(/<body(?:\s[^>]*)?>/i,m=>m+compatibility);
-const bar='<style>#deck{overflow-anchor:none}#deck article{position:relative}body{padding-bottom:90px!important}#pwa-library-link{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));right:12px;z-index:2147483647;background:#182f33;color:#fff;padding:12px 16px;border-radius:12px;text-decoration:none;font:600 16px system-ui;box-shadow:0 2px 8px #0004}</style><a id="pwa-library-link" href="./index.html?library=1">← Biblioteka</a>';
+const layout=optimized?`<style>
+/* 6.6: aligned cards, stable controls, no new persistence or rating handlers. */
+body{--pwa-nav-height:56px;--pwa-rating-height:68px;--pwa-bottom:env(safe-area-inset-bottom,0px);--pwa-dock-width:min(100%,720px)}
+#pwa-dock-library{display:none}
+#deck article{box-sizing:border-box;width:100%;padding:clamp(16px,4vw,30px);margin:12px 0 16px;min-width:0}
+#deck article>b,#deck .where,#deck .question,#deck .solution{text-align:left}
+#deck .where{min-height:1.35em}
+#deck .question{font-size:clamp(23px,4.7vw,29px);line-height:1.24;margin:14px 0;overflow-wrap:anywhere}
+#deck .solution h2{font-size:clamp(23px,4.7vw,29px);line-height:1.24;overflow-wrap:anywhere}
+#deck .example,#deck .solution strong{font-size:clamp(16px,2.7vw,18px);line-height:1.5}
+#deck .rating{box-sizing:border-box;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;align-items:stretch}
+#deck .rating label{box-sizing:border-box;display:flex;align-items:center;justify-content:center;gap:6px;min-width:0;min-height:48px;padding:8px 4px;line-height:1.15;white-space:normal;font-size:clamp(14px,2.7vw,16px);touch-action:manipulation}
+#deck .rating input{flex:0 0 17px;margin:0;touch-action:manipulation}
+#deck .rating label:focus-within{outline:2px solid #154f4c;outline-offset:2px}
+#deck .rating label:first-child{border-color:#b66c43;color:#823509}
+#deck .rating label:last-child{border-color:#528578;color:#094338}
+.pwa-single{padding-bottom:calc(var(--pwa-nav-height) + var(--pwa-bottom) + 32px)!important}
+.pwa-single.pwa-single-rated{padding-bottom:calc(var(--pwa-nav-height) + var(--pwa-rating-height) + var(--pwa-bottom) + 40px)!important}
+.pwa-single #deck article{min-height:clamp(240px,45vh,420px)}
+.pwa-single #deck .rating{position:fixed;z-index:20;left:50%;transform:translateX(-50%);bottom:calc(var(--pwa-nav-height) + var(--pwa-bottom));width:var(--pwa-dock-width);height:var(--pwa-rating-height);margin:0;padding:9px max(12px,env(safe-area-inset-right,0px)) 10px max(12px,env(safe-area-inset-left,0px));border-top:1px solid #d6d3c9;background:#fffdf9;box-shadow:0 -4px 16px #182f3310}
+.pwa-single #nav{box-sizing:border-box;position:fixed;z-index:21;left:50%;transform:translateX(-50%);bottom:0;width:var(--pwa-dock-width);height:calc(var(--pwa-nav-height) + var(--pwa-bottom));padding:5px max(8px,env(safe-area-inset-right,0px)) calc(5px + var(--pwa-bottom)) max(8px,env(safe-area-inset-left,0px));display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;background:#f4efe5;border-top:1px solid #d6d3c9;align-items:stretch}
+.pwa-single #nav button,.pwa-single #pwa-dock-library{display:flex;align-items:center;justify-content:center;text-align:center;min-width:0;box-sizing:border-box;min-height:44px;padding:4px 2px;margin:0;font:600 clamp(12px,2.5vw,14px)/1.15 system-ui;border-radius:8px;touch-action:manipulation;white-space:normal}
+.pwa-single #pwa-dock-library{background:#182f33;color:#fff;text-decoration:none}
+.pwa-single #pwa-library-link{display:none!important}
+/* When typing, avoid covering the on-screen keyboard or input; controls return on blur. */
+@media (pointer:coarse){body.pwa-single:has(.type-input:focus) #deck .rating,body.pwa-single:has(.type-input:focus) #nav{position:static;transform:none;width:100%;height:auto;margin:12px 0;box-shadow:none}body.pwa-single:has(.type-input:focus) #deck .rating{padding:10px 0;background:transparent}body.pwa-single:has(.type-input:focus) #nav{display:grid}}
+@media(max-width:360px){#deck .rating label{gap:4px}#deck .rating input{flex-basis:15px;width:15px;height:15px}}
+</style>`:'';
+const bar=layout+'<style>#deck{overflow-anchor:none}#deck article{position:relative}body{padding-bottom:90px!important}#pwa-library-link{position:fixed;bottom:calc(10px + env(safe-area-inset-bottom));right:12px;z-index:2147483647;background:#182f33;color:#fff;padding:12px 16px;border-radius:12px;text-decoration:none;font:600 16px system-ui;box-shadow:0 2px 8px #0004}</style><a id="pwa-library-link" href="./index.html?library=1">← Biblioteka</a>';
 return /<\/body\s*>/i.test(html)?html.replace(/<\/body\s*>/i,bar+'$&'):html.replace(/<\/html\s*>/i,bar+'$&')}
 
 
