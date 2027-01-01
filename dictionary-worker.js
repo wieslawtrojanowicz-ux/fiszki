@@ -1,5 +1,5 @@
 "use strict";
-importScripts("./wikdict-worker.js?v=619","./duden-worker.js?v=619");
+importScripts("./wikdict-worker.js?v=620","./duden-worker.js?v=620");
 const COUNTS={pl:43,de:49}, names=['pl','de',...['pl','de'].flatMap(l=>Array.from({length:128},(_,i)=>l+'m'+i)),...['pl','de'].flatMap(l=>Array.from({length:COUNTS[l]},(_,i)=>l+'a'+i))], expected=new Set(names);
 const dbReady=new Promise((ok,fail)=>{const r=indexedDB.open('fiszki-pwn-local',1);r.onupgradeneeded=()=>{r.result.createObjectStore('packs');r.result.createObjectStore('meta')};r.onsuccess=()=>ok(r.result);r.onerror=()=>fail(r.error)});
 async function tx(store,mode,fn){const db=await dbReady;return new Promise((ok,fail)=>{const t=db.transaction(store,mode),r=fn(t.objectStore(store));t.oncomplete=()=>ok(r?.result);t.onabort=t.onerror=()=>fail(t.error||Error('Błąd zapisu lokalnego'))})}
