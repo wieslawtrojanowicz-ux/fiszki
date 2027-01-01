@@ -41,6 +41,7 @@ if(t.includes("cards.forEach((c,j)=>{c.hidden=!visible.has(j);")){
  t=t.replace("cards.forEach((c,j)=>{c.hidden=!visible.has(j);", "current.forEach(j=>{const c=cards[j];c.hidden=false;c.querySelectorAll('input[type=radio]').forEach(r=>r.checked=marks()[j]===Number(r.value));");
 }
 
+t=t.replace("input,button,select,.type-box,.rating","input,button,select,textarea,a,summary,details,.type-box,.rating");
 t=t.replace("if(!list&&i!==pos)return;", "if(!visible.has(j))return;");
 // Compute chapter progress once per update, reusing the original scope predicate.
 // Prefix the count so it stays visible even when a mobile native select truncates its label.
@@ -151,6 +152,29 @@ changeMode();restoreSession(resume);lastSignature=JSON.stringify(sessionData());
 // Save actual scroll position in list mode, not programmatic scrolling during restore.
 const armScroll=()=>{if(list&&!restoring)scrollIntent=Date.now()+2000};window.addEventListener('touchmove',armScroll,{passive:true});window.addEventListener('wheel',armScroll,{passive:true});window.addEventListener('pointermove',e=>{if(e.buttons===1)armScroll()},{passive:true});window.addEventListener('keydown',e=>{if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(e.key)&&!e.target.closest('input,button,select,textarea'))armScroll()});
 window.addEventListener('scroll',()=>{if(!list||restoring||Date.now()>scrollIntent)return;const j=visibleAnchor();rememberList(j);clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{scrollTimer=0;persistSession()},180)},{passive:true});
+// Whole-card reveal: one delegated listener, including the answer, title and padding.
+// Keep the native label/checkbox accessible; do not rate, type, or select text by accident.
+let pwaTap=null, pwaSuppressClickUntil=0;
+const pwaInteractive='input,button,select,textarea,a,summary,details,.type-box,.rating,[contenteditable=true],[role=button]';
+host.addEventListener('pointerdown',e=>{
+ if(!e.isPrimary||e.button!==0){pwaTap=null;return}
+ pwaSuppressClickUntil=0;
+ pwaTap={id:e.pointerId,x:e.clientX,y:e.clientY,moved:false};
+},{passive:true});
+host.addEventListener('pointermove',e=>{if(pwaTap&&e.pointerId===pwaTap.id&&Math.hypot(e.clientX-pwaTap.x,e.clientY-pwaTap.y)>10)pwaTap.moved=true},{passive:true});
+host.addEventListener('pointerup',e=>{if(pwaTap&&e.pointerId===pwaTap.id){if(pwaTap.moved||Math.hypot(e.clientX-pwaTap.x,e.clientY-pwaTap.y)>10)pwaSuppressClickUntil=Date.now()+450;pwaTap=null}},{passive:true});
+host.addEventListener('pointercancel',()=>{pwaTap=null;pwaSuppressClickUntil=Date.now()+450},{passive:true});
+host.addEventListener('click',e=>{
+ if(studying()||e.defaultPrevented||e.button!==0||!(e.target instanceof Element))return;
+ const c=e.target.closest('article');if(!c||!host.contains(c)||e.target.closest(pwaInteractive))return;
+ const label=e.target.closest('label');if(label&&!label.classList.contains('question'))return;
+ const selection=window.getSelection();
+ if(Date.now()<pwaSuppressClickUntil||(selection&&!selection.isCollapsed&&selection.toString().trim()&&(c.contains(selection.anchorNode)||c.contains(selection.focusNode)))){if(label)e.preventDefault();return}
+ const check=reveal(c);if(!check||check.disabled)return;
+ // Cancel label's default action to avoid a second toggle. Native checkbox click
+ // emits change, so the existing list-anchor and session tracking still runs.
+ e.preventDefault();check.click();
+});
 // An explicitly opened card is more precise than the first visible card in a list.
 host.addEventListener('change',e=>{if(list&&e.target.matches('.reveal')){resetScrollCapture();rememberList(cards.indexOf(e.target.closest('article')));persistSession()}});
 function flushPosition(){if(pendingAdvance){pendingAdvance=false;clearTimeout(timer);move(1)}resetScrollCapture();persistSession()}
@@ -158,7 +182,7 @@ window.addEventListener('pagehide',flushPosition);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPosition()});
 // Save synchronously before leaving the deck so the library reads the latest card.
 document.addEventListener('click',e=>{if(e.target.closest('#pwa-library-link,#pwa-dock-library'))flushPosition()},true);
-el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.11';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.addEventListener('fiszki-cloud-session',e=>{restoreSession(e.detail.session);el('pwa-diag').textContent='Przywrócono ostatnią pozycję · 6.11'});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key,identity:${JSON.stringify(d.identity)}})}`);return open+t+close;});
+el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.12';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.addEventListener('fiszki-cloud-session',e=>{restoreSession(e.detail.session);el('pwa-diag').textContent='Przywrócono ostatnią pozycję · 6.12'});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key,identity:${JSON.stringify(d.identity)}})}`);return open+t+close;});
 if(optimized){
  // Add a small explanation below the chapter selector only for recognized scope engines.
  if(html.includes('function updateScopeProgress(){'))html=html.replace(/(<select\b[^>]*\bid=["']scope["'][^>]*>[\s\S]*?<\/select>)/i,'$1<p id="pwa-scope-note" style="font-size:13px;margin:3px 0 8px;color:#536564">Umiem / wszystkie</p>');
@@ -167,16 +191,16 @@ if(optimized){
  html=html.replace(/(<section\b[^>]*\bid=["']nav["'][^>]*>[\s\S]*?)(<\/section>)/i,(m,a,z)=>a+'<a id="pwa-dock-library" href="./index.html?library=1">Biblioteka</a>'+z);
  html=html.replace(/(<meta\b[^>]*name=["']?viewport["']?[^>]*content=["'])([^"']*)(["'][^>]*>)/i,(m,a,c,z)=>a+c+(c.includes('viewport-fit')?'':',viewport-fit=cover')+z);
  // Inert template keeps all 3000 cards available without including them in the live document.
- html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.11…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
+ html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.12…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
  html=html.replace(/body:has\(#fallback:not\(\[hidden\]\)\)[^{}]*\{[^{}]*\}/g,'').replace(/body:has\(#mix:checked\) article\{[^{}]*\}/g,'').replace(/content-visibility:auto;contain-intrinsic-size:auto 320px/g,'');
 }
-const bootTag='<script src="./identity.js?v=611"></script><script src="./safety.js?v=611"></script><script src="./sync.js?v=611"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
+const bootTag='<script src="./identity.js?v=612"></script><script src="./safety.js?v=612"></script><script src="./sync.js?v=612"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
 const head=/<head(?:\s[^>]*)?>/i;
 if(head.test(html))html=html.replace(head,m=>m+bootTag);else if(/<\/title>/i.test(html))html=html.replace(/<\/title>/i,m=>m+bootTag);else html=html.replace(/<html(?:\s[^>]*)?>/i,m=>m+bootTag);
 const compatibility=optimized?'':'<p role="status" style="padding:12px;background:#fff0d9;color:#7a261b">Tryb zgodności: ten plik ma inny układ kodu. Optymalizacja kart nie została zastosowana. Jeśli przyciski nie reagują, wróć do biblioteki i prześlij oryginalny plik do sprawdzenia.</p>';
 if(compatibility)html=html.replace(/<body(?:\s[^>]*)?>/i,m=>m+compatibility);
 const layout=optimized?`<style>
-/* 6.11: aligned cards, stable controls and filter-aware rating navigation. */
+/* 6.12: aligned cards, stable controls and filter-aware rating navigation. */
 body{--pwa-nav-height:56px;--pwa-rating-height:68px;--pwa-bottom:env(safe-area-inset-bottom,0px);--pwa-dock-width:min(100%,720px)}
 #pwa-dock-library{display:none}
 #pwa-view-picker{margin:12px 0;display:grid;gap:5px;font-size:14px;color:#182f33}
@@ -194,6 +218,8 @@ body:not(.pwa-single):has(#pwa-view-picker) #pwa-library-link{display:none!impor
 @media (pointer:coarse){body:not(.pwa-single):has(#pwa-view-picker):has(.type-input:focus) #nav{position:static;transform:none;width:100%;height:auto;margin:12px 0}}
 
 #deck article{box-sizing:border-box;width:100%;padding:clamp(16px,4vw,30px);margin:12px 0 16px;min-width:0}
+#plde:checked~#deck article,#depl:checked~#deck article{cursor:pointer}
+#deck article .type-box,#deck article .rating,#deck article details{cursor:default}
 #deck article>b,#deck .where,#deck .question,#deck .solution{text-align:left}
 #deck .where{min-height:1.35em}
 #deck .question{font-size:clamp(23px,4.7vw,29px);line-height:1.24;margin:14px 0;overflow-wrap:anywhere}
