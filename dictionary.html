@@ -203,7 +203,7 @@ header{padding-top:calc(10px + env(safe-area-inset-top,0px));} footer{padding-bo
   </div>
 </header>
 
-<main><section id="dictImport"><strong>Słownik lokalny</strong><p id="dictState">Sprawdzam dostępność danych…</p><label for="dictFile">Importuj oryginalny ZIP PWN (jednorazowo na urządzeniu)</label><input id="dictFile" type="file" accept=".zip,application/zip"><small>Przetwarzane są wyłącznie dane JSON z pakietów słownika. Nic nie jest wysyłane do internetu.</small></section><button id="dictManage" type="button" hidden>Import / stan słownika</button><button id="dictCancel" type="button" hidden>Przerwij wyszukiwanie</button>
+<main><section id="dictImport"><strong>Słownik lokalny</strong><p id="dictState">Sprawdzam dostępność danych…</p><button type="button" id="dictPick" style="background:#154f4c;color:white;font-weight:600;min-height:44px">Importuj słownik PWN (ZIP)</button><input id="dictFile" type="file" accept=".zip,application/zip,application/x-zip-compressed" aria-label="Wybierz oryginalny plik ZIP PWN"><p><small>Wybierz oryginalny plik ZIP (bez rozpakowywania).</small></p><small>Przetwarzane są wyłącznie dane JSON z pakietów słownika. Nic nie jest wysyłane do internetu.</small></section><button id="dictManage" type="button" hidden>Import / stan słownika</button><button id="dictCancel" type="button" hidden>Przerwij wyszukiwanie</button>
   <div id="status" role="status"></div>
   <div id="formsInfo" class="forms-badge" style="display:none;"></div>
   <div class="row" id="choices"></div>
@@ -215,4 +215,4 @@ header{padding-top:calc(10px + env(safe-area-inset-top,0px));} footer{padding-bo
   Kliknięcie słowa w definicji przenosi do hasła · Przycisk „Wstecz” cofa do poprzedniego artykułu
 </footer>
 
-<script src="dictionary.js?v=613"></script></body></html>
+<script src="dictionary.js?v=614"></script></body></html>

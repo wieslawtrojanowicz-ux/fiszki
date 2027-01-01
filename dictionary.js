@@ -1,6 +1,7 @@
 "use strict";
 const $=id=>document.getElementById(id);let size=17,navHistory=[],seq=0,ready=false,importing=false,lastSearch=null;
-const worker=new Worker('./dictionary-worker.js?v=613');
+let worker;try{worker=new Worker('./dictionary-worker.js?v=614')}catch(e){$('dictState').textContent='Nie można uruchomić silnika słownika: '+e.message;throw e}
+$('dictPick').onclick=()=>$('dictFile').click();
 function el(p,t,v){const a=document.createElement(t);a.textContent=v||'';p.appendChild(a);return a}
 function choice(v,fn){const b=el($('choices'),'button',v);b.type='button';b.onclick=fn;return b}
 function updateBackBtn(){$('backBtn').disabled=!navHistory.length;$('histInfo').textContent=navHistory.length?'Historia: '+navHistory.length:''}
@@ -138,7 +139,7 @@ function render(r, highlightRegex) {
 }
 
 
-function controls(){for(const id of ['q','lang','mode','ftQuickBtn'])$(id).disabled=importing||!ready;$('search').querySelector('[type=submit]').disabled=importing||!ready;$('dictFile').disabled=importing;}
+function controls(){for(const id of ['q','lang','mode','ftQuickBtn'])$(id).disabled=importing||!ready;$('search').querySelector('[type=submit]').disabled=importing||!ready;$('dictFile').disabled=importing;$('dictPick').disabled=importing;}
 function run(history=true){const raw=$('q').value.trim(), lang=$('lang').value, mode=$('mode').value;
  if(!ready||importing)return; if(history&&lastSearch&&lastSearch.q!==raw)navHistory.push(lastSearch);lastSearch={q:raw,lang,mode};updateBackBtn();
  const id=++seq;$('choices').replaceChildren();$('out').replaceChildren();$('formsInfo').style.display='none';window.scrollTo(0,0);
@@ -151,7 +152,7 @@ $('dictManage').onclick=()=>{$('dictImport').hidden=!$('dictImport').hidden};
 $('dictClose').onclick=()=>{if(importing&&!confirm('Przerwać import słownika? Dotychczasowy słownik pozostanie zachowany.'))return;if(window.parent!==window)window.parent.postMessage({type:'fiszki-pwn-close'},location.origin);else location.href='./index.html?library=1'};
 $('dictFile').onchange=e=>{const file=e.target.files[0];if(!file)return;importing=true;controls();worker.postMessage({type:'cancel',id:++seq});$('dictCancel').hidden=true;$('dictState').textContent='Importuję…';worker.postMessage({type:'import',file});e.target.value=''};
 worker.onmessage=e=>{const m=e.data;
- if(m.type==='state'){ready=!!m.ready;importing=false;controls();$('dictState').textContent=ready?'Gotowy offline · '+m.count.toLocaleString('pl-PL')+' artykułów.':'Brak słownika. Wybierz ZIP.';$('dictImport').hidden=ready;$('dictManage').hidden=!ready;if(ready)run(false);return}
+ if(m.type==='state'){if(importing&&!m.imported)return;ready=!!m.ready;importing=false;controls();$('dictState').textContent=ready?'Gotowy offline · '+m.count.toLocaleString('pl-PL')+' artykułów.':'Brak słownika. Wybierz ZIP.';$('dictImport').hidden=ready;$('dictManage').hidden=!ready;if(ready)run(false);return}
  if(m.type==='import-progress'){$('dictState').textContent='Import: '+m.done+' / '+m.total+' pakietów…';return}
  if(m.type==='import-error'){importing=false;controls();$('dictState').textContent='Import nieudany: '+m.error;return}
  if(m.id!==seq)return;
@@ -161,6 +162,6 @@ worker.onmessage=e=>{const m=e.data;
  if(m.type==='results'){const r=m.rows||[];$('status').textContent=r.length?'Liczba artykułów: '+m.total+(m.total>r.length?' · pokazano '+r.length:''):'Brak wyników dla „'+$('q').value+'”.';
  let rx=null;if(m.forms?.length){$('formsInfo').style.display='block';$('formsInfo').textContent='Uwzględnione formy: '+m.forms.slice(0,18).join(', ')+(m.forms.length>18?'… ('+m.forms.length+')':'');rx=m.groups?.length>1?buildPhraseRegex(m.groups):buildFormsRegex(m.forms)}
  r.forEach(x=>render(x,rx));if(!r.length&&$('lang').value)choice('Szukaj w obu kierunkach',()=>{$('lang').value='';run(false)});if(!r.length&&$('mode').value==='headword'){choice('Szukaj w treści (z odmianami)',()=>{$('mode').value='fulltext';run(false)});(m.suggestions||[]).forEach(s=>choice(s,()=>navigateTo(s,'headword')))}}};
-worker.onerror=e=>{$('status').textContent='Nie można uruchomić słownika: '+e.message;importing=false;controls()};
+worker.onerror=e=>{$('dictImport').hidden=false;$('dictState').textContent='Nie można uruchomić słownika: '+(e.message||'Sprawdź, czy wszystkie pliki aktualizacji zostały wgrane na GitHub. Odśwież aplikację.');$('status').textContent=$('dictState').textContent;importing=false;controls()};
 const params=new URLSearchParams(location.hash.slice(1)||location.search.slice(1));$('q').value=(params.get('q')||'').slice(0,160);$('lang').value=['pl','de'].includes(params.get('lang'))?params.get('lang'):'';
 controls();updateBackBtn();worker.postMessage({type:'state'});
