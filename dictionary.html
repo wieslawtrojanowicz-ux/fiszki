@@ -172,7 +172,7 @@
 
 header{padding-top:calc(10px + env(safe-area-inset-top,0px));} footer{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))} #dictImport{border:1px solid #dfe6e2;background:white;border-radius:10px;padding:12px;margin-bottom:12px} #dictFile{width:100%;padding:8px 0;max-width:100%} #dictImport[hidden]{display:none} #status{white-space:pre-wrap} #q{min-width:120px} .nav-util{min-height:36px} #out article{overflow-wrap:anywhere} #dictCancel[hidden]{display:none}
 
-/* 6.17 – pełna szerokość hasła, stały pasek nawigacji. */
+/* 6.18 – pełna szerokość hasła, stały pasek nawigacji. */
 body{padding-bottom:var(--pwn-bottom-height,100px)}
 header{padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}
 nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8px;width:100%;min-width:0;touch-action:pan-x}
@@ -193,6 +193,17 @@ nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8p
 @media(max-width:480px){main{padding:10px} article{padding:13px 14px} .tip-bar span:first-child{display:none} .tip-bar:has(#histInfo:empty){display:none} #lang{flex:1 1 100%;min-height:36px} #mode{flex:1 1 160px;min-height:36px} .brand-row small{font-size:11px} nav{gap:5px} #search button.search-btn{padding:0 12px} }
 
 #source{flex:1;min-width:0} #dictPriorityBox{margin:8px 0;color:#536564;font-size:13px} #dictPriorityBox select{margin-top:5px} #dictState{white-space:pre-line} #dictImport{overflow-wrap:anywhere} footer a{color:inherit} @media(max-width:480px){#source,#lang{flex:1;min-width:0;max-width:100%;margin-left:0!important} #mode{max-width:100%}}
+
+/* Oryginalna typografia słowników; układ dostosowany do szerokości ekranu. */
+.rich-article{line-height:1.55;overflow-wrap:anywhere;white-space:normal}
+.rich-article div,.rich-article p{margin-block:0.14em;min-width:0}
+.rich-article ol,.rich-article ul{padding-inline-start:1.5em;margin-block:0.25em}
+.rich-article li{margin-block:0.12em}
+.rich-article sup,.rich-article sub{font-size:.72em;line-height:0}
+.rich-duden>div:first-child{color:#aa5050}
+.rich-duden>div:first-child b,.rich-duden>div:first-child b span{color:#0000d8!important}
+.rich-article .w-link{color:inherit}
+@media(max-width:480px){.rich-duden div[style*="margin-inline-start: 2em"]{margin-inline-start:1em!important}}
 </style>
 </head>
 <body>
@@ -238,4 +249,4 @@ nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8p
 </footer>
 
 <div id="dict-bottom" role="navigation" aria-label="Nawigacja słownika"><div id="dict-bottom-context">Słowniki DE–PL</div><div class="actions"><button type="button" id="backBtn" title="Poprzednie hasło">← Wstecz</button><button type="button" id="dictReturn">Wróć do fiszki</button></div></div>
-<script src="dictionary.js?v=617"></script></body></html>
+<script src="dictionary.js?v=618"></script></body></html>

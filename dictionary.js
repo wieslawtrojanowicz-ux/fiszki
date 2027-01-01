@@ -1,8 +1,9 @@
 "use strict";
 const $=id=>document.getElementById(id);let size=17,navHistory=[],seq=0,ready=false,importing=false,lastSearch=null;
+function formatNotice(m){const s=m.sources||{},f=m.richSources||{},old=[s.duden&&!f.duden?'Duden':'',s.wikPl&&!f.wikPl?'WikDict PL–DE':'',s.wikDe&&!f.wikDe?'WikDict DE–PL':''].filter(Boolean);return old.length?'\nAby przywrócić oryginalne formatowanie, zaimportuj ponownie: '+old.join(', ')+'.':'';}
 function sourceState(s={}){return ['PWN: '+(s.pwn?s.pwn.toLocaleString('pl-PL'):'brak'),'WikDict PL → DE: '+(s.wikPl?s.wikPl.toLocaleString('pl-PL'):'brak'),'WikDict DE → PL: '+(s.wikDe?s.wikDe.toLocaleString('pl-PL'):'brak'),'Duden DE → DE: '+(s.duden?s.duden.toLocaleString('pl-PL'):'brak')].join('\n')}
 try{$('source').value=localStorage.getItem('dict:source')||'all';$('priority').value=localStorage.getItem('dict:priority')||'pwn'}catch(_){};if(!$('source').value)$('source').value='all';if(!$('priority').value)$('priority').value='pwn';
-let worker;try{worker=new Worker('./dictionary-worker.js?v=617')}catch(e){$('dictState').textContent='Nie można uruchomić silnika słownika: '+e.message;throw e}
+let worker;try{worker=new Worker('./dictionary-worker.js?v=618')}catch(e){$('dictState').textContent='Nie można uruchomić silnika słownika: '+e.message;throw e}
 $('dictPick').onclick=()=>$('dictFile').click();
 function el(p,t,v){const a=document.createElement(t);a.textContent=v||'';p.appendChild(a);return a}
 function choice(v,fn){const b=el($('choices'),'button',v);b.type='button';b.onclick=fn;return b}
@@ -42,7 +43,7 @@ function buildPhraseRegex(wordFormGroups) {
 // Buduje klikalne słowa z podświetleniem wszystkich dopasowanych form odmienionych i całych fraz (w tym wyrazów 1-literowych)
 function appendInteractiveText(container, text, highlightRegex) {
   var cleanText = normalizePwnText(text);
-  var tokenRegex = /([A-Za-zÄÖÜäöüßĄĆĘŁŃÓŚŹŻąćęłńóśźż-]{1,}|[^A-Za-zÄÖÜäöüßĄĆĘŁŃÓŚŹŻąćęłńóśźż-]+)/g;
+  var tokenRegex = /([\p{L}\p{M}-]+|[^\p{L}\p{M}-]+)/gu;
   var m;
 
   var hlRanges = [];
@@ -67,7 +68,7 @@ function appendInteractiveText(container, text, highlightRegex) {
     var tok = m[0];
     var tokStart = m.index;
     var tokEnd = tokStart + tok.length;
-    var isWord = /^[A-Za-zÄÖÜäöüßĄĆĘŁŃÓŚŹŻąćęłńóśźż-]{1,}$/.test(tok);
+    var isWord = /^[\p{L}\p{M}-]+$/u.test(tok);
     var hl = isHighlighted(tokStart, tokEnd);
 
     if (isWord) {
@@ -98,6 +99,31 @@ function appendInteractiveText(container, text, highlightRegex) {
       }
     }
   }
+}
+
+// Source markup is data, never inserted into innerHTML or executed.
+function renderRich(parent, raw, source, highlightRegex) {
+  const root=el(parent,'div','');root.className='rich-article rich-'+(source==='duden'?'duden':'wik');
+  const allowed=new Set(['div','p','span','font','b','strong','i','em','u','sup','sub','br','ol','ul','li','a']);
+  const colors=new Set(['black','blue','darkblue','darkred','indianred','sienna','crimson','darkgoldenrod','forestgreen','green','red','gray','grey','darkorange','indigo']);
+  const skip=new Set(['script','style','iframe','object','embed','svg','math','template','var','textarea','select','button','form','audio','video','noscript']);
+  const stack=[{tag:'',node:root}], ignored=[];
+  function decode(value){return value.replace(/&(#x[\da-f]+|#\d+|amp|lt|gt|quot|apos|nbsp);/gi,(m,k)=>{if(k[0]==='#'){const x=k[1].toLowerCase()==='x'?parseInt(k.slice(2),16):parseInt(k.slice(1),10);return x>0&&x<=0x10ffff&&!(x>=0xd800&&x<=0xdfff)?String.fromCodePoint(x):'�'}return {amp:'&',lt:'<',gt:'>',quot:'"',apos:"'",nbsp:' '}[k.toLowerCase()]??m})}
+  function textPart(value){if(value&&!ignored.length)appendInteractiveText(stack[stack.length-1].node,decode(value),highlightRegex);}
+  function attr(s,key){const rx=new RegExp('(?:^|\\s)'+key+'\\s*=\\s*(?:"([^"]*)"|\'([^\']*)\'|([^\\s"\'=<>`]+))','i'),m=rx.exec(s);return m?(m[1]??m[2]??m[3]):'';}
+  const tags=/<!--[\s\S]*?-->|<\/?[a-z][^<>]*>/gi;let cursor=0,m;
+  while((m=tags.exec(raw))!==null){textPart(raw.slice(cursor,m.index));cursor=tags.lastIndex;const token=m[0],parts=/^<(\/?)([a-z][\w:-]*)([\s\S]*?)>$/i.exec(token);if(!parts)continue;const closing=!!parts[1],tag=parts[2].toLowerCase(),attrs=parts[3],single=/\/\s*>$/.test(token)||['br','img','hr','input','meta','link','source','area','base','col','wbr','embed','param'].includes(tag);
+    if(ignored.length){if(closing&&ignored[ignored.length-1]===tag)ignored.pop();else if(!closing&&!single&&skip.has(tag))ignored.push(tag);continue;}
+    if(skip.has(tag)){if(!closing&&!single)ignored.push(tag);continue;}
+    if(!allowed.has(tag))continue;
+    if(closing){for(let i=stack.length-1;i>0;i--)if(stack[i].tag===tag){stack.length=i;break;}continue;}
+    const node=document.createElement(tag==='font'||tag==='a'?'span':tag);
+    const color=attr(attrs,'color').trim().toLowerCase();if(colors.has(color))node.style.color=color;
+    if(tag==='div'||tag==='p'){const indent=/(?:^|;)\s*margin-left\s*:\s*([012])em\s*(?:;|$)/i.exec(attr(attrs,'style'));if(indent)node.style.marginInlineStart=indent[1]+'em';}
+    stack[stack.length-1].node.appendChild(node);if(!single)stack.push({tag,node});
+  }
+  textPart(raw.slice(cursor));
+  if(source==='duden')for(const div of root.querySelectorAll('div'))if(div.textContent.trim()==='\\')div.replaceChildren(document.createElement('br'));
 }
 
 function render(r, highlightRegex) {
@@ -135,6 +161,7 @@ function render(r, highlightRegex) {
   meta.appendChild(copyBtn);
   a.appendChild(headWrap);
   el(a, 'hr');
+  if((r[4]==='duden'||r[4]==='wik')&&typeof r[1][2]==='string'&&r[1][2]){renderRich(a,r[1][2],r[4],highlightRegex);return;}
 
   v.split(/\n+/).forEach(function(line) {
     if (!line) return;
@@ -181,7 +208,7 @@ document.addEventListener('touchend',e=>{const g=gesture;gesture=null;if(!g||!e.
 
 $('dictFile').onchange=e=>{const file=e.target.files[0];if(!file)return;importing=true;controls();worker.postMessage({type:'cancel',id:++seq});$('dictCancel').hidden=true;$('dictState').textContent='Importuję…';worker.postMessage({type:'import',file});e.target.value=''};
 worker.onmessage=e=>{const m=e.data;
- if(m.type==='state'){if(importing&&!m.imported)return;ready=!!m.ready;importing=false;controls();$('dictState').textContent=(ready?'Gotowe lokalnie · '+m.count.toLocaleString('pl-PL')+' artykułów.':'Brak słowników. Wybierz ZIP.')+'\n'+sourceState(m.sources);$('dictImport').hidden=ready;$('dictManage').hidden=!ready;if(ready)run(false);return}
+ if(m.type==='state'){if(importing&&!m.imported)return;ready=!!m.ready;importing=false;controls();$('dictState').textContent=(ready?'Gotowe lokalnie · '+m.count.toLocaleString('pl-PL')+' artykułów.':'Brak słowników. Wybierz ZIP.')+'\n'+sourceState(m.sources)+formatNotice(m);$('dictImport').hidden=ready;$('dictManage').hidden=!ready;if(ready)run(false);return}
  if(m.type==='import-progress'){$('dictState').textContent='Import '+(m.source||'słownika')+': '+m.done+' / '+m.total+'…';return}
  if(m.type==='import-error'){importing=false;controls();$('dictState').textContent='Import nieudany: '+m.error;return}
  if(m.id!==seq)return;
