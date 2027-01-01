@@ -43,7 +43,7 @@ if(t.includes("cards.forEach((c,j)=>{c.hidden=!visible.has(j);")){
 
 t=t.replace("if(!list&&i!==pos)return;", "if(!visible.has(j))return;");
 t=t.replace("function restart(shuffle){", "function restart(shuffle){page=0;");
-t=t.replace("el('mix').checked=false;", "el('pwa-prev').onclick=()=>{page--;restoring=true;try{render();host.scrollIntoView({block:'start',behavior:'auto'})}finally{restoring=false}persistSession()};el('pwa-next').onclick=()=>{page++;restoring=true;try{render();host.scrollIntoView({block:'start',behavior:'auto'})}finally{restoring=false}persistSession()};el('mix').checked=false;");
+t=t.replace("el('mix').checked=false;", "el('pwa-prev').onclick=()=>turnPage(-1);el('pwa-next').onclick=()=>turnPage(1);el('mix').checked=false;");
 t=t.replace("if(list&&studying())ids.forEach((j,i)=>cards[j].style.order=i)", "if(list&&studying())ids.forEach((j,i)=>cards[j].style.order=i)");
 t=t.replace("clearTimeout(timer);marks()[j]=v;","clearTimeout(timer);try{const latest=JSON.parse(localStorage.getItem(key)||'null');if(latest?.plde&&latest?.depl)state=latest}catch(_){}marks()[j]=v;");
 t=t.replace("localStorage.setItem(key,JSON.stringify(state));","localStorage.setItem(key,JSON.stringify(state));if(window.FiszkiCloud)window.FiszkiCloud.changed();");
@@ -52,26 +52,31 @@ t=t.replace(' stats();\n}',` stats();
  el('pwa-view-list').setAttribute('aria-pressed',String(list));
  el('pwa-view-single').setAttribute('aria-pressed',String(!list));
  document.body.classList.toggle('pwa-single-rated',!list&&!studying()&&current.length>0);
- if(typeof restoreView==='function')restoreView();
+ if(!restoring&&typeof restoreView==='function')restoreView();
  // Keep the new question at the same top edge below the sticky meter. A long
  // answer can be scrolled freely; do not jump when it is revealed or rated.
  if(!list&&changed&&current.length&&(!previous.length||oldDeckTop<window.innerHeight)){
-  const top=meter&&!meter.hidden&&!studying()?Math.max(0,meter.offsetHeight):0;
-  const y=Math.max(0,window.scrollY+host.getBoundingClientRect().top-top-8);
-  const root=document.documentElement,before=root.style.scrollBehavior;
-  root.style.scrollBehavior='auto';window.scrollTo(0,y);root.style.scrollBehavior=before;
+  alignCard(cards[current[0]]);
  }
+ if(list&&(!ids.includes(listAnchor)||Math.floor(ids.indexOf(listAnchor)/pageSize)!==page))listAnchor=ids[page*pageSize]??null;
  persistSession();
 }`);
 // Do not write a default session during initial render or cloud restoration.
-t=t.replace('let page=0;const pageSize=30,',`let sessionReady=false, restoring=false, lastSignature='', scrollIntent=0, scrollTimer=0;
-function sessionData(){const top=el('meter')?Math.max(0,el('meter').getBoundingClientRect().bottom):0;
- const visible=list?Array.from(host.children):[];const first=visible.find(c=>c.getBoundingClientRect().bottom>top+4)||visible[visible.length-1];
- const anchor=list?(first?cards.indexOf(first):null):(ids[pos]??null);
+t=t.replace('let page=0;const pageSize=30,',`let sessionReady=false, restoring=false, lastSignature='', scrollIntent=0, scrollTimer=0, listAnchor=null;
+function visibleAnchor(){const meter=el('meter'),top=meter&&!meter.hidden&&!studying()?Math.min(Math.max(0,meter.getBoundingClientRect().bottom),meter.offsetHeight+16):0;const rows=Array.from(host.children);const row=rows.find(c=>c.getBoundingClientRect().bottom>top+4&&c.getBoundingClientRect().top<window.innerHeight)||rows[0];return row?cards.indexOf(row):null}
+function rememberList(j){if(list&&Number.isInteger(j)&&ids.includes(j)){listAnchor=j;pos=ids.indexOf(j);page=Math.floor(pos/pageSize)}}
+function resetScrollCapture(){clearTimeout(scrollTimer);scrollTimer=0;scrollIntent=0}
+function stickyClearance(){const meter=el('meter');if(!meter||meter.hidden||studying()||!meter.getClientRects().length)return 0;const css=getComputedStyle(meter);if(css.position!=='sticky'&&css.position!=='fixed')return 0;return Math.max(0,parseFloat(css.top)||0)+meter.getBoundingClientRect().height}
+function alignCard(c){if(!c||!host.contains(c))return;const root=document.documentElement,before=root.style.scrollBehavior;root.style.scrollBehavior='auto';try{window.scrollTo(0,Math.max(0,window.scrollY+c.getBoundingClientRect().top-stickyClearance()-8))}finally{root.style.scrollBehavior=before}}
+function alignCardToEnd(){const c=el('count');if(!c)return;const root=document.documentElement,before=root.style.scrollBehavior;root.style.scrollBehavior='auto';try{window.scrollTo(0,Math.max(0,window.scrollY+c.getBoundingClientRect().top-stickyClearance()-8))}finally{root.style.scrollBehavior=before}}
+function alignListAnchor(j){if(Number.isInteger(j))alignCard(cards[j])}
+function turnPage(step){const target=Math.max(0,Math.min(Math.max(0,Math.ceil(ids.length/pageSize)-1),page+step));if(target===page)return;resetScrollCapture();const focused=document.activeElement;if(focused===el('pwa-prev')||focused===el('pwa-next'))focused.blur();restoring=true;try{page=target;rememberList(ids[page*pageSize]);render();alignListAnchor(listAnchor)}finally{restoring=false}persistSession()}
+
+function sessionData(){const anchor=list?(ids.includes(listAnchor)&&Math.floor(ids.indexOf(listAnchor)/pageSize)===page?listAnchor:(ids[page*pageSize]??null)):(ids[pos]??null);
  return {cardIndex:anchor,ended:!list&&pos===ids.length,dir:studying()?'study':dir(),source:el('source').value,scope:el('scope').value,level:el('level').value,mode:el('mode').value,list,pos,ids,page,anchor,typing:el('typing').checked,auto:el('autoNext').checked};
 }
 function persistSession(){if(!sessionReady||restoring)return;try{const data=sessionData(),sig=JSON.stringify(data);if(sig===lastSignature)return;let previous=null;try{previous=JSON.parse(localStorage.getItem('pwa_session')||'null')}catch(_){};localStorage.setItem('pwa_session',JSON.stringify({...data,changedAt:Math.max(Date.now(),Math.min(Number(previous?.changedAt||0)+1,Date.now()+1000))}));lastSignature=sig;if(window.FiszkiCloud)window.FiszkiCloud.changed()}catch(e){}}
-function restoreSession(resume){if(!resume)return;clearTimeout(scrollTimer);scrollIntent=0;pendingAdvance=false;clearTimeout(timer);restoring=true;try{
+function restoreSession(resume){if(!resume)return;resetScrollCapture();pendingAdvance=false;clearTimeout(timer);restoring=true;try{
  if(['plde','depl','study'].includes(resume.dir))el(resume.dir).checked=true;
  for(const field of ['source','scope','level','mode']){const node=el(field);if(Array.from(node.options).some(o=>o.value===resume[field]))node.value=resume[field]}
  el('typing').checked=!!resume.typing;el('autoNext').checked=resume.auto!==false;changeMode();list=!!resume.list;page=Math.max(0,Number(resume.page)||0);
@@ -80,45 +85,72 @@ function restoreSession(resume){if(!resume)return;clearTimeout(scrollTimer);scro
  const anchor=Number.isInteger(resume.cardIndex)?resume.cardIndex:resume.anchor;
  if(Number.isInteger(anchor)&&anchor>=0&&anchor<cards.length){const n=ids.indexOf(anchor);if(n>=0){pos=n;if(list)page=Math.floor(n/pageSize)}}
  if(!list&&resume.ended===true)pos=ids.length;
+ listAnchor=list?(ids.includes(anchor)?anchor:(ids[page*pageSize]??null)):null;
  render();typing();
- if(list&&Number.isInteger(anchor)&&host.contains(cards[anchor])){const c=cards[anchor],meter=el('meter');const y=window.scrollY+c.getBoundingClientRect().top-(meter?Math.max(0,meter.getBoundingClientRect().bottom):0)-12;window.scrollTo(0,Math.max(0,y))}
+ if(list)alignListAnchor(listAnchor);else alignCard(cards[ids[pos]]);
  }catch(e){restart(false)}finally{restoring=false;lastSignature=JSON.stringify(sessionData())}}
  let page=0;const pageSize=30,`);
 t=t.replace("else if(el('autoNext').checked)timer=setTimeout(()=>move(1),350);", "else if(el('autoNext').checked){pendingAdvance=true;timer=setTimeout(()=>{pendingAdvance=false;move(1)},350)}");
+// Apply the same rating/filter semantics in both views. Advance by card identity,
+// not by a stale index; preserve shuffle order and cross page boundaries.
+t=t.replace("if(list){ids=ids.filter(matches);render()}\n else if(el('autoNext').checked){pendingAdvance=true;timer=setTimeout(()=>{pendingAdvance=false;move(1)},350)}", `{
+  const previousIds=ids.slice(), n=previousIds.indexOf(j), auto=el('autoNext').checked;
+  if(n<0){persistSession();return}
+  ids=previousIds.filter(matches);
+  const remains=ids.includes(j);
+  const next=previousIds.slice(n+1).find(k=>ids.includes(k));
+  const previous=previousIds.slice(0,n).reverse().find(k=>ids.includes(k));
+  let target=remains&&!auto?j:next;
+  if(target===undefined&&list)target=remains?j:previous;
+  if(target===undefined&&!list&&remains&&!auto)target=j;
+  // Avoid native focus scrolling when the rated element is removed or advanced.
+  const focused=document.activeElement;if(focused&&cards[j].contains(focused))focused.blur();
+  resetScrollCapture();restoring=true;
+  try{
+   if(list){listAnchor=null;if(target!==undefined)rememberList(target);else{pos=0;page=0}}
+   else pos=target===undefined?ids.length:ids.indexOf(target);
+   render();
+   if(target!==undefined&&(target!==j||!remains||auto))alignCard(cards[target]);
+   else if(target===undefined)alignCardToEnd();
+  }finally{restoring=false}
+  persistSession();
+ }`);
 t=t.replace("function move(step){clearTimeout(timer);", "function move(step){pendingAdvance=false;clearTimeout(timer);");
-t=t.replace("function restart(shuffle){page=0;", "function restart(shuffle){pendingAdvance=false;page=0;");
-t=t.replace("function render(){const pages=", "function render(){pendingAdvance=false;const pages=");
+t=t.replace("function restart(shuffle){page=0;", "function restart(shuffle){pendingAdvance=false;listAnchor=null;resetScrollCapture();page=0;");
+t=t.replace("function render(){const pages=", "function render(){pendingAdvance=false;resetScrollCapture();const pages=");
 t=t.replace("let sessionReady=false, restoring=false,", "let pendingAdvance=false, sessionReady=false, restoring=false,");
-t=t.replace("el('viewStudy').onclick=el('list').onclick=()=>{list=!list;restart(false)};", "function setView(nextList){if(list===nextList)return;const anchor=sessionData().cardIndex;const n=ids.indexOf(anchor);list=nextList;if(n>=0){pos=n;page=Math.floor(n/pageSize)}restoring=true;try{render();if(list&&n>=0){const c=cards[anchor],meter=el('meter');window.scrollTo(0,Math.max(0,window.scrollY+c.getBoundingClientRect().top-(meter?Math.max(0,meter.getBoundingClientRect().bottom):0)-12))}}finally{restoring=false}persistSession()}el('viewStudy').onclick=el('list').onclick=()=>setView(!list);el('pwa-view-list').onclick=()=>setView(true);el('pwa-view-single').onclick=()=>setView(false);");
+t=t.replace("el('viewStudy').onclick=el('list').onclick=()=>{list=!list;restart(false)};", "function setView(nextList){if(list===nextList)return;const anchor=sessionData().cardIndex;const n=ids.indexOf(anchor);list=nextList;if(n>=0){pos=n;page=Math.floor(n/pageSize)}listAnchor=list&&n>=0?anchor:null;restoring=true;try{render();if(n>=0)alignCard(cards[anchor])}finally{restoring=false}persistSession()}el('viewStudy').onclick=el('list').onclick=()=>setView(!list);el('pwa-view-list').onclick=()=>setView(true);el('pwa-view-single').onclick=()=>setView(false);");
 t=t.replace("el('typing').onchange=()=>{closeAll();typing()};", "el('typing').onchange=()=>{closeAll();typing();persistSession()};");
 t=t.replace("el('autoNext').onchange=()=>clearTimeout(timer);", "el('autoNext').onchange=()=>{pendingAdvance=false;clearTimeout(timer);persistSession()};");
 t=t.replace("changeMode();el('fallback').hidden=true;",`let resume=null;try{resume=JSON.parse(localStorage.getItem('pwa_session')||'null')}catch(e){}
 changeMode();restoreSession(resume);lastSignature=JSON.stringify(sessionData());sessionReady=true;
 // Save actual scroll position in list mode, not programmatic scrolling during restore.
-const armScroll=()=>{scrollIntent=Date.now()+1500};window.addEventListener('touchmove',armScroll,{passive:true});window.addEventListener('wheel',armScroll,{passive:true});window.addEventListener('pointerdown',armScroll,{passive:true});window.addEventListener('keydown',armScroll);
-window.addEventListener('scroll',()=>{if(!list||restoring||Date.now()>scrollIntent)return;clearTimeout(scrollTimer);scrollTimer=setTimeout(persistSession,180)},{passive:true});
-function flushPosition(){if(pendingAdvance){pendingAdvance=false;clearTimeout(timer);move(1)}if(!list||Date.now()<=scrollIntent)persistSession()}
+const armScroll=()=>{if(list&&!restoring)scrollIntent=Date.now()+2000};window.addEventListener('touchmove',armScroll,{passive:true});window.addEventListener('wheel',armScroll,{passive:true});window.addEventListener('pointermove',e=>{if(e.buttons===1)armScroll()},{passive:true});window.addEventListener('keydown',e=>{if(['PageUp','PageDown','Home','End','ArrowUp','ArrowDown',' '].includes(e.key)&&!e.target.closest('input,button,select,textarea'))armScroll()});
+window.addEventListener('scroll',()=>{if(!list||restoring||Date.now()>scrollIntent)return;const j=visibleAnchor();rememberList(j);clearTimeout(scrollTimer);scrollTimer=setTimeout(()=>{scrollTimer=0;persistSession()},180)},{passive:true});
+// An explicitly opened card is more precise than the first visible card in a list.
+host.addEventListener('change',e=>{if(list&&e.target.matches('.reveal')){resetScrollCapture();rememberList(cards.indexOf(e.target.closest('article')));persistSession()}});
+function flushPosition(){if(pendingAdvance){pendingAdvance=false;clearTimeout(timer);move(1)}resetScrollCapture();persistSession()}
 window.addEventListener('pagehide',flushPosition);
 document.addEventListener('visibilitychange',()=>{if(document.hidden)flushPosition()});
 // Save synchronously before leaving the deck so the library reads the latest card.
 document.addEventListener('click',e=>{if(e.target.closest('#pwa-library-link,#pwa-dock-library'))flushPosition()},true);
-el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.7';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.addEventListener('fiszki-cloud-session',e=>{restoreSession(e.detail.session);el('pwa-diag').textContent='Przywrócono ostatnią pozycję · 6.7'});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key,identity:${JSON.stringify(d.identity)}})}`);return open+t+close;});
+el('fallback').hidden=true;el('pwa-diag').textContent='Silnik fiszek uruchomiony · 6.10';if(window.FiszkiCloud){window.addEventListener('fiszki-cloud-marks',e=>{state=e.detail.state;syncRadios();stats()});window.addEventListener('fiszki-cloud-session',e=>{restoreSession(e.detail.session);el('pwa-diag').textContent='Przywrócono ostatnią pozycję · 6.10'});window.FiszkiCloud.attach({id:${JSON.stringify(d.id)},progressKey:key,identity:${JSON.stringify(d.identity)}})}`);return open+t+close;});
 if(optimized){
  // The view choice is outside mode-specific containers; both choices are always available.
  html=html.replace(/(<div\b[^>]*\bid=["']count["'][^>]*>)/i,'<section id="pwa-view-picker" aria-label="Widok fiszek"><span>Widok fiszek</span><div role="group" aria-label="Wybierz widok fiszek"><button type="button" id="pwa-view-list" aria-pressed="false">Lista</button><button type="button" id="pwa-view-single" aria-pressed="false">Pojedyncza fiszka</button></div></section>$1');
  html=html.replace(/(<section\b[^>]*\bid=["']nav["'][^>]*>[\s\S]*?)(<\/section>)/i,(m,a,z)=>a+'<a id="pwa-dock-library" href="./index.html?library=1">Biblioteka</a>'+z);
  html=html.replace(/(<meta\b[^>]*name=["']?viewport["']?[^>]*content=["'])([^"']*)(["'][^>]*>)/i,(m,a,c,z)=>a+c+(c.includes('viewport-fit')?'':',viewport-fit=cover')+z);
  // Inert template keeps all 3000 cards available without including them in the live document.
- html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.7…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
+ html=html.replace(deckPattern, (m,a,c,z)=>a+z+'<template id="pwa-card-template">'+c+'</template><p id="pwa-diag" role="status" style="font-size:13px">Uruchamianie silnika fiszek 6.10…</p><p id="pwa-sync-status" role="status" style="font-size:13px">Synchronizacja: uruchamianie…</p><nav id="pwa-pager" hidden style="display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap"><button id="pwa-prev" type="button">← Poprzednia</button><span id="pwa-page-info"></span><button id="pwa-next" type="button">Następna →</button></nav>');
  html=html.replace(/body:has\(#fallback:not\(\[hidden\]\)\)[^{}]*\{[^{}]*\}/g,'').replace(/body:has\(#mix:checked\) article\{[^{}]*\}/g,'').replace(/content-visibility:auto;contain-intrinsic-size:auto 320px/g,'');
 }
-const bootTag='<script src="./identity.js?v=67"></script><script src="./safety.js?v=67"></script><script src="./sync.js?v=67"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
+const bootTag='<script src="./identity.js?v=610"></script><script src="./safety.js?v=610"></script><script src="./sync.js?v=610"></script><script>'+boot+`window.addEventListener('error',function(e){var x=document.getElementById('pwa-error');if(!x){x=document.createElement('p');x.id='pwa-error';x.style.cssText='background:#fff0d9;color:#7a261b;padding:12px;position:relative;z-index:100';(document.body||document.documentElement).prepend(x)}x.textContent='Błąd fiszek: '+e.message;});`+'</'+'script>';
 const head=/<head(?:\s[^>]*)?>/i;
 if(head.test(html))html=html.replace(head,m=>m+bootTag);else if(/<\/title>/i.test(html))html=html.replace(/<\/title>/i,m=>m+bootTag);else html=html.replace(/<html(?:\s[^>]*)?>/i,m=>m+bootTag);
 const compatibility=optimized?'':'<p role="status" style="padding:12px;background:#fff0d9;color:#7a261b">Tryb zgodności: ten plik ma inny układ kodu. Optymalizacja kart nie została zastosowana. Jeśli przyciski nie reagują, wróć do biblioteki i prześlij oryginalny plik do sprawdzenia.</p>';
 if(compatibility)html=html.replace(/<body(?:\s[^>]*)?>/i,m=>m+compatibility);
 const layout=optimized?`<style>
-/* 6.7: aligned cards, stable controls, no new persistence or rating handlers. */
+/* 6.10: aligned cards, stable controls and filter-aware rating navigation. */
 body{--pwa-nav-height:56px;--pwa-rating-height:68px;--pwa-bottom:env(safe-area-inset-bottom,0px);--pwa-dock-width:min(100%,720px)}
 #pwa-dock-library{display:none}
 #pwa-view-picker{margin:12px 0;display:grid;gap:5px;font-size:14px;color:#182f33}
