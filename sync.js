@@ -1,4 +1,4 @@
-/* Fiszki 6.1 — synchronizacja prywatnych ocen; bez wysyłania treści HTML. */
+/* Fiszki 6.2 — synchronizacja prywatnych ocen; bez wysyłania treści HTML. */
 (function(root){'use strict';
 const native={get:Storage.prototype.getItem,set:Storage.prototype.setItem,remove:Storage.prototype.removeItem};
 const raw={get:k=>native.get.call(localStorage,k),set:(k,v)=>native.set.call(localStorage,k,v),del:k=>native.remove.call(localStorage,k)};
