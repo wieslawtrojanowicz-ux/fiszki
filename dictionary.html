@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>PWN · Polski i niemiecki (Pełnotekstowy + Odmiany + Klikalne hasła)</title>
+<title>Słowniki DE–PL · PWN i WikDict</title>
 <style>
   * { box-sizing: border-box; }
   body {
@@ -172,7 +172,7 @@
 
 header{padding-top:calc(10px + env(safe-area-inset-top,0px));} footer{padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))} #dictImport{border:1px solid #dfe6e2;background:white;border-radius:10px;padding:12px;margin-bottom:12px} #dictFile{width:100%;padding:8px 0;max-width:100%} #dictImport[hidden]{display:none} #status{white-space:pre-wrap} #q{min-width:120px} .nav-util{min-height:36px} #out article{overflow-wrap:anywhere} #dictCancel[hidden]{display:none}
 
-/* 6.15 – pełna szerokość hasła, stały pasek nawigacji. */
+/* 6.16 – pełna szerokość hasła, stały pasek nawigacji. */
 body{padding-bottom:var(--pwn-bottom-height,100px)}
 header{padding:calc(8px + env(safe-area-inset-top,0px)) 12px 8px}
 nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8px;width:100%;min-width:0;touch-action:pan-x}
@@ -191,13 +191,16 @@ nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8p
 #dict-bottom button{min-height:46px;font-weight:650;padding:8px;line-height:1.2} #backBtn{background:white;border:1px solid #9bb9b0} #backBtn:disabled{opacity:.5;cursor:default}
 #dictReturn{background:#154f4c;color:white} #dictReturn:hover{background:#103d3b}
 @media(max-width:480px){main{padding:10px} article{padding:13px 14px} .tip-bar span:first-child{display:none} .tip-bar:has(#histInfo:empty){display:none} #lang{flex:1 1 100%;min-height:36px} #mode{flex:1 1 160px;min-height:36px} .brand-row small{font-size:11px} nav{gap:5px} #search button.search-btn{padding:0 12px} }
+
+#source{flex:1;min-width:0} #dictPriorityBox{margin:8px 0;color:#536564;font-size:13px} #dictPriorityBox select{margin-top:5px} #dictState{white-space:pre-line} #dictImport{overflow-wrap:anywhere} footer a{color:inherit} @media(max-width:480px){#source,#lang{flex:1;min-width:0;max-width:100%;margin-left:0!important} #mode{max-width:100%}}
 </style>
 </head>
 <body>
 
 <header>
   <nav>
-    <div class="brand-row" id="dictGrip"><b class="brand">PWN</b><small class="ver">2010 · FULL-TEXT + ODMIANY</small><button type="button" class="nav-util" id="dictClose" aria-label="Zamknij słownik" title="Zamknij słownik (Esc)">×</button></div>
+    <div class="brand-row" id="dictGrip"><b class="brand">Słowniki</b><small class="ver">PWN · WikDict</small><button type="button" class="nav-util" id="dictClose" aria-label="Zamknij słownik" title="Zamknij słownik (Esc)">×</button></div>
+    <select id="source" aria-label="Źródło słownikowe"><option value="all">Wszystkie słowniki</option><option value="pwn">PWN 2010</option><option value="wik">WikDict</option></select>
     <select id="lang" aria-label="Kierunek" style="margin-left:auto;">
       <option value="">Oba kierunki (PL ↔ DE)</option>
       <option value="pl">PL → DE</option>
@@ -221,7 +224,7 @@ nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8p
   </div>
 </header>
 
-<main><section id="dictImport"><strong>Słownik lokalny</strong><p id="dictState">Sprawdzam dostępność danych…</p><button type="button" id="dictPick" style="background:#154f4c;color:white;font-weight:600;min-height:44px">Importuj słownik PWN (ZIP)</button><input id="dictFile" type="file" accept=".zip,application/zip,application/x-zip-compressed" aria-label="Wybierz oryginalny plik ZIP PWN"><p><small>Wybierz oryginalny plik ZIP (bez rozpakowywania).</small></p><small>Przetwarzane są wyłącznie dane JSON z pakietów słownika. Nic nie jest wysyłane do internetu.</small></section><button id="dictManage" type="button" hidden>Import / stan słownika</button><button id="dictCancel" type="button" hidden>Przerwij wyszukiwanie</button>
+<main><section id="dictImport"><strong>Słowniki lokalne</strong><p id="dictState">Sprawdzam dostępność danych…</p><button type="button" id="dictPick" style="background:#154f4c;color:white;font-weight:600;min-height:44px">Importuj ZIP</button><input id="dictFile" type="file" accept=".zip,application/zip,application/x-zip-compressed" aria-label="Wybierz oryginalny plik ZIP słownika"><p><small>Wybierz oryginalny ZIP PWN lub jeden z plików dicthtml-pl-de.zip / dicthtml-de-pl.zip. Nie rozpakowuj.</small></p><small>Dane PWN (JSON) oraz WikDict (HTML jako tekst) są zapisywane lokalnie. Żaden kod z archiwów nie jest wykonywany.</small></section><button id="dictManage" type="button" hidden>Import / stan słowników</button> <details id="dictPriorityBox"><summary>Kolejność źródeł</summary><label for="priority">Pierwszy słownik w wynikach: </label><select id="priority"><option value="pwn">PWN</option><option value="wik">WikDict</option></select></details><button id="dictCancel" type="button" hidden>Przerwij wyszukiwanie</button>
   <div id="status" role="status"></div>
   <div id="formsInfo" class="forms-badge" style="display:none;"></div>
   <div class="row" id="choices"></div>
@@ -229,9 +232,9 @@ nav{margin-bottom:6px;gap:6px} .brand-row{display:flex;align-items:center;gap:8p
 </main>
 
 <footer>
-  Wielki słownik PWN 2010 · lokalna kopia z wyszukiwaniem pełnotekstowym uwzględniającym odmiany<br>
+  Wielki słownik PWN 2010 · lokalna kopia prywatna<br>WikDict / Wiktionary · <a href="https://www.wikdict.com/" target="_blank" rel="noopener">WikDict – źródło i informacje licencyjne</a> · CC BY-SA (informacje na stronie źródła) · dane importowane lokalnie<br>
   Kliknięcie słowa w definicji przenosi do hasła · Przycisk „Wstecz” cofa do poprzedniego artykułu
 </footer>
 
-<div id="dict-bottom" role="navigation" aria-label="Nawigacja słownika"><div id="dict-bottom-context">Słownik PWN</div><div class="actions"><button type="button" id="backBtn" title="Poprzednie hasło">← Wstecz</button><button type="button" id="dictReturn">Wróć do fiszki</button></div></div>
-<script src="dictionary.js?v=615"></script></body></html>
+<div id="dict-bottom" role="navigation" aria-label="Nawigacja słownika"><div id="dict-bottom-context">Słowniki DE–PL</div><div class="actions"><button type="button" id="backBtn" title="Poprzednie hasło">← Wstecz</button><button type="button" id="dictReturn">Wróć do fiszki</button></div></div>
+<script src="dictionary.js?v=616"></script></body></html>
