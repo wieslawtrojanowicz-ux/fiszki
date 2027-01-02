@@ -19,7 +19,24 @@ dlg.addEventListener('close',()=>{frame?.remove();frame=null;frameReady=false;co
 dlg.addEventListener('click',e=>{if(e.target!==dlg)return;const r=dlg.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)requestClose()});
 window.addEventListener('message',e=>{if(e.origin!==location.origin||e.source!==frame?.contentWindow)return;if(e.data?.type==='fiszki-pwn-close')close();if(e.data?.type==='fiszki-pwn-ready')frameReady=true});
 document.addEventListener('keydown',e=>{if(dlg.open&&(e.key==='Escape'||(e.altKey&&!e.ctrlKey&&!e.metaKey&&e.key.toLowerCase()==='f'))){e.preventDefault();e.stopImmediatePropagation();requestClose()}},true);
-function open(q,lang,card){if(dlg.open)return;returnFocus=document.activeElement;returnScroll={x:window.scrollX,y:window.scrollY};frame?.remove();frameReady=false;frame=document.createElement('iframe');frame.title='Słowniki DE–PL';const ctx=[document.title,card?.querySelector('b')?.textContent?.trim()].filter(Boolean).join(' · ').slice(0,160);frame.src='./dictionary.html?v=624#'+new URLSearchParams({q:String(q||'').trim().slice(0,160),lang:lang||'',context:ctx,aiContext:card?[card.querySelector('.question')?.textContent,card.querySelector('.solution')?.textContent,...Array.from(card.querySelectorAll('.example'),x=>x.textContent)].filter(Boolean).join('\n').replace(/\s+/g,' ').slice(0,1800):''});dlg.append(frame);dlg.showModal()}
+function cardContext(c){
+ if(!c)return '';
+ const clean=(s,max)=>{const t=String(s||'').replace(/\s+/g,' ').trim();return t.length>max?t.slice(0,max-1)+'…':t};
+ const parts=[];
+ for(const [lang,cls,sol] of [['PL','forward','reverse'],['DE','reverse','forward']]){
+  const n=c.querySelector('.question .'+cls),a=c.querySelector('.solution .'+sol);
+  let title='';
+  if(n){const copy=n.cloneNode(true);copy.querySelectorAll('.example,.gram,small').forEach(x=>x.remove());title=copy.textContent;}
+  title=clean(title||a?.querySelector('h2')?.textContent,200);
+  const example=clean(n?.querySelector('.example')?.textContent||a?.querySelector('strong')?.textContent,510);
+  const grammar=clean(n?.querySelector('.gram')?.textContent||a?.querySelector('.gram')?.textContent,120);
+  if(title)parts.push('Hasło '+lang+': '+title);
+  if(example)parts.push('Przykład '+lang+': '+example);
+  if(grammar)parts.push('Gramatyka '+lang+': '+grammar);
+ }
+ return parts.join('\n').slice(0,1800);
+}
+function open(q,lang,card){if(dlg.open)return;returnFocus=document.activeElement;returnScroll={x:window.scrollX,y:window.scrollY};frame?.remove();frameReady=false;frame=document.createElement('iframe');frame.title='Słowniki DE–PL';const ctx=[document.title,card?.querySelector('b')?.textContent?.trim()].filter(Boolean).join(' · ').slice(0,160);frame.src='./dictionary.html?v=625#'+new URLSearchParams({q:String(q||'').trim().slice(0,160),lang:lang||'',context:ctx,aiContext:cardContext(card)});dlg.append(frame);dlg.showModal()}
 const mode=()=>document.getElementById('depl')?.checked?'de':'pl';
 function head(c,l){const v=c.querySelector('.question .'+(l==='pl'?'forward':'reverse'));if(!v)return '';const copy=v.cloneNode(true);copy.querySelectorAll('.example,.gram,small').forEach(x=>x.remove());return copy.textContent.trim()}
 function add(c){if(c.querySelector('.pwn-tools'))return;const question=c.querySelector('.question');if(!question)return;const tools=document.createElement('div');tools.className='pwn-tools';for(const answer of [false,true]){const b=document.createElement('button');b.type='button';b.className=answer?'pwn-answer':'pwn-front';b.textContent=answer?'📖 Słowniki · odpowiedź':'📖 Słowniki · hasło';b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();const l=answer?(mode()==='pl'?'de':'pl'):mode();open(head(c,l),l,c)});tools.append(b)}const rating=c.querySelector('.rating');c.insertBefore(tools,rating?.parentElement===c?rating:null)}
