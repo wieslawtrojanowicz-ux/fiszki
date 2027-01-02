@@ -3,7 +3,7 @@ const $=id=>document.getElementById(id);let size=17,navHistory=[],seq=0,ready=fa
 function formatNotice(m){const s=m.sources||{},f=m.richSources||{},old=[s.duden&&!f.duden?'Duden':'',s.wikPl&&!f.wikPl?'WikDict PL–DE':'',s.wikDe&&!f.wikDe?'WikDict DE–PL':''].filter(Boolean);return old.length?'\nAby przywrócić oryginalne formatowanie, zaimportuj ponownie: '+old.join(', ')+'.':'';}
 function sourceState(s={}){return ['PWN: '+(s.pwn?s.pwn.toLocaleString('pl-PL'):'brak'),'WikDict PL → DE: '+(s.wikPl?s.wikPl.toLocaleString('pl-PL'):'brak'),'WikDict DE → PL: '+(s.wikDe?s.wikDe.toLocaleString('pl-PL'):'brak'),'Duden DE → DE: '+(s.duden?s.duden.toLocaleString('pl-PL'):'brak'),'WAHRIG DE → DE: '+(s.wahrig?s.wahrig.toLocaleString('pl-PL'):'brak')].join('\n')}
 try{$('source').value=localStorage.getItem('dict:source')||'all';$('priority').value=localStorage.getItem('dict:priority')||'pwn'}catch(_){};if(!$('source').value)$('source').value='all';if(!$('priority').value)$('priority').value='pwn';
-let worker;try{worker=new Worker('./dictionary-worker.js?v=621')}catch(e){$('dictState').textContent='Nie można uruchomić silnika słownika: '+e.message;throw e}
+let worker;try{worker=new Worker('./dictionary-worker.js?v=622')}catch(e){$('dictState').textContent='Nie można uruchomić silnika słownika: '+e.message;throw e}
 $('dictPick').onclick=()=>$('dictFile').click();
 function el(p,t,v){const a=document.createElement(t);a.textContent=v||'';p.appendChild(a);return a}
 function choice(v,fn){const b=el($('choices'),'button',v);b.type='button';b.onclick=fn;return b}
@@ -177,7 +177,7 @@ function render(r, highlightRegex) {
 }
 
 
-function controls(){for(const id of ['q','lang','mode','ftQuickBtn','source','priority'])$(id).disabled=importing||!ready;$('search').querySelector('[type=submit]').disabled=importing||!ready;$('dictFile').disabled=importing;$('dictPick').disabled=importing;}
+function controls(){for(const id of ['q','lang'])$(id).disabled=importing;for(const id of ['mode','ftQuickBtn','source','priority'])$(id).disabled=importing||!ready;$('search').querySelector('[type=submit]').disabled=importing||!ready;$('dictFile').disabled=importing;$('dictPick').disabled=importing;}
 function run(history=true){const raw=$('q').value.trim(), lang=$('lang').value, mode=$('mode').value, source=$('source').value, priority=$('priority').value;
  if(!ready||importing)return; if(history&&lastSearch&&lastSearch.q!==raw)navHistory.push(lastSearch);lastSearch={q:raw,lang,mode,source};if(raw)try{sessionStorage.setItem('pwn:last-query',JSON.stringify(lastSearch))}catch(_){}updateBackBtn();
  const id=++seq;$('choices').replaceChildren();$('out').replaceChildren();$('formsInfo').style.display='none';window.scrollTo(0,0);
