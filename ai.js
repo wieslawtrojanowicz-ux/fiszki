@@ -8,11 +8,11 @@ function write(k,v){try{localStorage.setItem(k,JSON.stringify(v));return true}ca
 function prefs(){return read(prefsKey,{provider:'openai',history:false})}
 function history(){return cloud()?.user()?read(histKey(),[]):[]}
 function settings(){const p=prefs();if($('aiDefault'))$('aiDefault').value=p.provider;if($('aiSaveHistory'))$('aiSaveHistory').checked=!!p.history;if($('aiProvider'))$('aiProvider').value=p.provider;}
-function save(){const p={provider:$('aiDefault')?.value||$('aiProvider')?.value||'openai',history:$('aiSaveHistory')?$('aiSaveHistory').checked:!!prefs().history};write(prefsKey,p);if($('aiProvider'))$('aiProvider').value=p.provider}
+function save(e){const previous=prefs(),defaultChanged=e?.target?.id==='aiDefault';const p={provider:defaultChanged?$('aiDefault').value:previous.provider,history:$('aiSaveHistory')?$('aiSaveHistory').checked:!!previous.history};write(prefsKey,p);if(defaultChanged&&$('aiProvider'))$('aiProvider').value=p.provider}
 async function request(data){const c=cloud();if(!c?.aiRequest||!c.user())throw Error('Zaloguj się do synchronizacji w bibliotece.');if(!navigator.onLine)throw Error('Funkcja AI wymaga internetu. Słowniki lokalne nadal działają.');return c.aiRequest(data)}
 async function check(){const status=$('aiSetupStatus');status.textContent='Sprawdzam połączenie…';try{const r=await request({action:'status'});status.textContent=['openai','gemini'].map(k=>(k==='openai'?'OpenAI':'Gemini')+': '+(r.available?.[k]?'skonfigurowany ('+r.models[k]+')':'brak konfiguracji')).join('\n')+' \nTo sprawdzenie nie wysyła zapytania do modeli.'}catch(e){status.textContent=e.message+' — zobacz instrukcję konfiguracji.'}}
 function clear(){if(cloud()?.user()&&confirm('Usunąć lokalną historię odpowiedzi AI dla tego konta?')){try{localStorage.removeItem(histKey())}catch(_){}if($('aiResults'))$('aiResults').replaceChildren();if($('aiSetupStatus'))$('aiSetupStatus').textContent='Historia usunięta.'}}
-for(const id of ['aiDefault','aiSaveHistory','aiProvider'])if($(id))$(id).onchange=save;
+for(const id of ['aiDefault','aiSaveHistory'])if($(id))$(id).onchange=save;
 if($('aiCheck'))$('aiCheck').onclick=check;
 if($('aiClear'))$('aiClear').onclick=clear;
 settings();
